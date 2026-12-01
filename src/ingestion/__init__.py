@@ -4,15 +4,30 @@ from nasa_power import ingest_nasa_power
 from openaq import ingest_openaq
 from inegi import ingest_inegi
 from maiac import ingest_maiac
+
 from config.settings import FECHA_INICIO, FECHA_FIN
 
+
 def ingest_all(start, end) -> None:
-    ingest_inegi(start, end) ## debe ejecutarse primero para generar geometria_municipios.parquet, que es requerida por los otros scripts
-    ingest_cenapred(start, end)
+
+    # 1. INEGI: genera geometría municipal y datos complementarios
+    ingest_inegi()
+
+    # 2. CENAPRED: datos históricos de riesgos
+    ingest_cenapred()
+
+    # 3. CHIRPS: precipitación
     ingest_chirps(start, end)
+
+    # 4. NASA POWER: variables meteorológicas
     ingest_nasa_power(start, end)
-    ingest_openaq(start, end) # obtener y definir OPENAQ_API_KEY 
-    ingest_maiac(start, end) # sesion de Earth Engine debe estar autenticada y definida en setting.py
+
+    # 5. OpenAQ: calidad del aire
+    ingest_openaq(start, end)
+
+    # 6. MAIAC: aerosoles atmosféricos
+    ingest_maiac(start, end)
+
 
 if __name__ == "__main__":
     ingest_all(FECHA_INICIO, FECHA_FIN)

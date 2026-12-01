@@ -1,5 +1,7 @@
 from __future__ import annotations
+import json
 import logging
+import math
 import sys
 import time
 from datetime import date
@@ -8,6 +10,7 @@ from pathlib import Path
 import pandas as pd
 import requests
 from INEGIpy import MarcoGeoestadistico
+from shapely.geometry import LineString, Point
 
 sys.path.append(str(Path(__file__).resolve().parent.parent.parent))
 from config.settings import (
@@ -17,6 +20,7 @@ from config.settings import (
     OVERPASS_URL,
     RIO_SEARCH_RADIUS_M,
     PROCESSED_DIR,
+    RAW_DIR,
     PARQUET_COMPRESSION,
 )
 from src.utils.geo_utils import municipios_iter
@@ -26,6 +30,20 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s | %(levelname)s | %(
 logger = logging.getLogger(__name__)
 
 MAX_RETRIES = 3
+OVERPASS_RETRIES = 6
+
+OVERPASS_ENDPOINTS = list(dict.fromkeys([
+    OVERPASS_URL,
+    "https://overpass.kumi.systems/api/interpreter",
+    "https://overpass.private.coffee/api/interpreter",
+]))
+
+OVERPASS_HEADERS = {
+    "User-Agent": "chequi-proyecto-ags/1.0 (ingesta de riesgo hidrologico)",
+    "Accept": "application/json",
+}
+
+RIOS_RAW = Path(RAW_DIR) / "overpass_rios.json"
 
 mg = MarcoGeoestadistico()
 
@@ -98,62 +116,74 @@ def _ingest_elevacion() -> pd.DataFrame:
     ])
 
 
-OVERPASS_HEADERS = {
-    "User-Agent": "chequi-proyecto-ags/1.0 (ingesta de riesgo hidrologico)",
-    "Accept": "application/json",
-}
+def _bbox_ags(margin_m: float) -> tuple[float, float, float, float]:
+    pts = list(municipios_iter())
+    lats = [p[1] for p in pts]
+    lons = [p[2] for p in pts]
+    m = margin_m / 111_000
+    return min(lats) - m, min(lons) - m, max(lats) + m, max(lons) + m
 
 
-def _nearest_river_distance(lat: float, lon: float) -> float | None:
-    query = f"""
-    [out:json][timeout:25];
-    (way["waterway"~"river|stream"](around:{RIO_SEARCH_RADIUS_M},{lat},{lon}););
-    out center;
-    """
-    for attempt in range(1, MAX_RETRIES + 1):
+def _fetch_rios_raw() -> list[dict]:
+    if RIOS_RAW.exists():
+        logger.info(f"Ríos: usando archivo local {RIOS_RAW}")
+        return json.loads(RIOS_RAW.read_text(encoding="utf-8")).get("elements", [])
+
+    s, w, n, e = _bbox_ags(RIO_SEARCH_RADIUS_M)
+    query = (
+        f'[out:json][timeout:180];'
+        f'way["waterway"~"^(river|stream)$"]({s:.5f},{w:.5f},{n:.5f},{e:.5f});'
+        f'out geom qt;'
+    )
+
+    for attempt in range(1, OVERPASS_RETRIES + 1):
+        endpoint = OVERPASS_ENDPOINTS[(attempt - 1) % len(OVERPASS_ENDPOINTS)]
         try:
+            logger.info(f"Overpass bbox: intento {attempt}/{OVERPASS_RETRIES} en {endpoint}")
             resp = requests.post(
-                OVERPASS_URL,
-                data={"data": query},
-                headers=OVERPASS_HEADERS,
-                timeout=30,
+                endpoint, data={"data": query}, headers=OVERPASS_HEADERS, timeout=(10, 200)
             )
-            if resp.status_code == 429:
-                wait = 10 * attempt
-                logger.warning(f"Overpass: 429 (rate-limit), esperando {wait}s...")
-                time.sleep(wait)
-                continue
             resp.raise_for_status()
-            elements = resp.json().get("elements", [])
-            break
-        except requests.RequestException as e:
-            logger.warning(f"Overpass intento {attempt}/{MAX_RETRIES} falló ({lat},{lon}): {e}")
-            time.sleep(2 * attempt)
-    else:
-        logger.error(f"Overpass: no se pudo consultar tras {MAX_RETRIES} intentos para ({lat},{lon})")
-        return None
+            payload = resp.json()
+            RIOS_RAW.parent.mkdir(parents=True, exist_ok=True)
+            RIOS_RAW.write_text(json.dumps(payload), encoding="utf-8")
+            return payload.get("elements", [])
+        except (requests.RequestException, ValueError) as ex:
+            wait = min(15 * 2 ** (attempt - 1), 120)
+            logger.warning(f"Overpass intento {attempt} falló: {ex}. Espera {wait}s")
+            if attempt < OVERPASS_RETRIES:
+                time.sleep(wait)
 
-    if not elements:
-        return None
+    raise RuntimeError(
+        f"Overpass no respondió. Descarga manualmente a {RIOS_RAW} con esta consulta:\n{query}"
+    )
 
+
+def _distance_m(lat: float, lon: float, ways: list[dict]) -> float | None:
+    kx = 111_320 * math.cos(math.radians(lat))
+    ky = 110_540
+    origin = Point(0, 0)
     best = None
-    for el in elements:
-        center = el.get("center")
-        if not center:
+    for way in ways:
+        geom = way.get("geometry")
+        if not geom or len(geom) < 2:
             continue
-        d = ((center["lat"] - lat) ** 2 + (center["lon"] - lon) ** 2) ** 0.5 * 111_000
+        line = LineString([((p["lon"] - lon) * kx, (p["lat"] - lat) * ky) for p in geom])
+        d = line.distance(origin)
         if best is None or d < best:
             best = d
-    return best
+    return best if best is not None and best <= RIO_SEARCH_RADIUS_M else None
+
 
 def _ingest_rios() -> pd.DataFrame:
-    rows = []
-    for municipio, lat, lon in municipios_iter():
-        logger.info(f"Ríos: buscando cercanía para {municipio}")
-        dist = _nearest_river_distance(lat, lon)
-        rows.append({"municipio": municipio, "distancia_rio_m": dist})
-        time.sleep(1)
-    return pd.DataFrame(rows)
+    ways = _fetch_rios_raw()
+    logger.info(f"Ríos: {len(ways)} cauces cargados")
+    return pd.DataFrame(
+        [
+            {"municipio": m, "distancia_rio_m": _distance_m(lat, lon, ways)}
+            for m, lat, lon in municipios_iter()
+        ]
+    )
 
 
 def ingest_inegi() -> None:
