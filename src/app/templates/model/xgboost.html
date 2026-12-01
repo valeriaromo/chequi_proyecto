@@ -1,40 +1,1074 @@
+
 {% extends "base.html" %}
-{% from "partials/tabla.html" import tabla %}
+
 {% block title %}XGBoost. ChequiProyecto{% endblock %}
 
 {% block content %}
+
+{# ============================================================
+   MACROS VISUALES
+   Mantienen la estética de pca.html
+   ============================================================ #}
+
+{% macro tabla(cols, head, rows) %}
+<div class="tabla-recuadro"
+     style="background-color:#f4f1ea;
+            border:1px solid rgb(23,93,62);
+            border-radius:8px;
+            padding:1.5rem;
+            margin:1.5rem 0;
+            overflow-x:auto;">
+  <div style="display:grid;
+              grid-template-columns:{{ cols }};
+              gap:1rem;
+              font-weight:bold;
+              border-bottom:2px solid rgb(23,93,62);
+              padding-bottom:.75rem;
+              margin-bottom:.5rem;
+              min-width:550px;">
+    {% for h in head %}
+      <div>{{ h }}</div>
+    {% endfor %}
+  </div>
+
+  <div style="display:flex;flex-direction:column;gap:1rem;">
+    {% for row in rows %}
+      <div style="display:grid;
+                  grid-template-columns:{{ cols }};
+                  gap:1rem;
+                  align-items:center;
+                  min-width:550px;">
+        {% for c in row %}
+          <div>{{ c|safe }}</div>
+        {% endfor %}
+      </div>
+    {% endfor %}
+  </div>
+</div>
+{% endmacro %}
+
+
+{% macro indicador(valor, etiqueta, detalle) %}
+<div style="background:#f4f1ea;
+            border:1px solid rgba(23,93,62,.35);
+            border-radius:8px;
+            padding:1.25rem;
+            text-align:center;">
+  <div style="font-size:1.8rem;
+              font-weight:bold;
+              color:rgb(23,93,62);">
+    {{ valor }}
+  </div>
+  <div style="font-weight:bold;margin:.4rem 0;">
+    {{ etiqueta }}
+  </div>
+  <div class="muted" style="font-size:.9rem;">
+    {{ detalle }}
+  </div>
+</div>
+{% endmacro %}
+
+
+{% macro barra(nombre, valor, maximo, detalle="") %}
+<div style="margin:1rem 0;">
+  <div style="display:flex;
+              justify-content:space-between;
+              gap:1rem;
+              margin-bottom:.35rem;">
+    <strong>{{ nombre }}</strong>
+    <span>{{ detalle }}</span>
+  </div>
+  <div style="height:13px;
+              background:#e4e0d6;
+              border-radius:8px;
+              overflow:hidden;">
+    <div style="height:100%;
+                width:{{ valor / maximo * 100 }}%;
+                background:rgb(23,93,62);
+                border-radius:8px;">
+    </div>
+  </div>
+</div>
+{% endmacro %}
+
+
+{# ============================================================
+   ENCABEZADO
+   ============================================================ #}
+
 <section class="page-head">
-  <h1>{{ block.title }}</h1>
-  <p class="muted">{{ block.summary }}</p>
+  <h1>XGBoost: predicción del riesgo ambiental</h1>
+
+  <p class="muted">
+    Modelado supervisado de la ocurrencia de lluvia y la temperatura
+    mínima del día siguiente en los 11 municipios de Aguascalientes.
+    Evaluación temporal, comparación con modelos de referencia e
+    interpretabilidad mediante SHAP y LIME.
+  </p>
 </section>
 
+
+{# ============================================================
+   1. INTRODUCCIÓN
+   ============================================================ #}
+
 <section>
-  <h2>How the tool works</h2>
-  <p>{{ block.how_it_is_used }}</p>
+  <h2>¿Qué es XGBoost?</h2>
+
+  <p>
+    <strong>XGBoost (Extreme Gradient Boosting)</strong> es un algoritmo
+    de aprendizaje automático basado en árboles de decisión que
+    construye un conjunto de modelos secuenciales. Cada nuevo árbol
+    intenta corregir los errores cometidos por los anteriores,
+    optimizando una función de pérdida mediante gradient boosting.
+  </p>
+
+  <p>
+    A diferencia de un único árbol de decisión, XGBoost combina
+    múltiples árboles para capturar relaciones no lineales,
+    interacciones entre variables y patrones complejos presentes
+    en los datos meteorológicos.
+  </p>
+
   <ul>
-    {% for k in block.key_takeaways %}<li>{{ k }}</li>{% endfor %}
+    <li>
+      <strong>Gradient Boosting:</strong> cada árbol contribuye a
+      mejorar las predicciones del conjunto.
+    </li>
+    <li>
+      <strong>Regularización:</strong> penaliza modelos excesivamente
+      complejos para reducir el sobreajuste.
+    </li>
+    <li>
+      <strong>Valores faltantes:</strong> puede aprender direcciones
+      por defecto para manejar valores NaN sin requerir una imputación
+      previa obligatoria.
+    </li>
+    <li>
+      <strong>Interacciones:</strong> identifica relaciones entre
+      variables que no necesariamente son lineales.
+    </li>
+  </ul>
+
+  <p style="text-align:center;">
+    En este proyecto, XGBoost responde dos preguntas:
+    <em>¿cuál es la probabilidad de que llueva mañana?</em> y
+    <em>¿cuál será la temperatura mínima de mañana?</em>
+  </p>
+</section>
+
+
+{# ============================================================
+   2. ALCANCE
+   ============================================================ #}
+
+<section>
+  <h2>Alcance del modelo</h2>
+
+  <p>
+    El modelo utiliza información ambiental diaria de los 11 municipios
+    de Aguascalientes. La tabla maestra contiene 26,444 observaciones
+    correspondientes a 11 municipios y 2,404 días.
+  </p>
+
+  <div style="display:grid;
+              grid-template-columns:repeat(auto-fit,minmax(150px,1fr));
+              gap:1rem;
+              margin:1.5rem 0;">
+    {{ indicador("11","Municipios","Cobertura municipal") }}
+    {{ indicador("26,444","Observaciones","11 × 2,404 municipio-día") }}
+    {{ indicador("2023–2026","Validación","Folds anuales walk-forward") }}
+    {{ indicador("h = 1","Horizonte","Predicción del día siguiente") }}
+  </div>
+
+  <h3>Dos tareas de aprendizaje supervisado</h3>
+
+  {{ tabla("1fr 1.5fr 1.5fr",
+    ["Característica","Clasificación","Regresión"],
+    [
+      [
+        "<strong>Objetivo</strong>",
+        "Ocurrencia de lluvia",
+        "Temperatura mínima"
+      ],
+      [
+        "<strong>Target</strong>",
+        "<code>precipitation_mm ≥ 1 mm</code>",
+        "<code>T2M_MIN</code>"
+      ],
+      [
+        "<strong>Predicción</strong>",
+        "Probabilidad de lluvia mañana",
+        "Temperatura mínima mañana (°C)"
+      ],
+      [
+        "<strong>Tipo de modelo</strong>",
+        "XGBClassifier",
+        "XGBRegressor"
+      ]
+    ]
+  ) }}
+
+  <p>
+    La lluvia se plantea como clasificación porque aproximadamente
+    el 70% de las observaciones históricas son días sin precipitación.
+    Predecir directamente el monto de lluvia presenta dificultades
+    adicionales debido a esta distribución con exceso de ceros.
+  </p>
+</section>
+
+
+{# ============================================================
+   3. FEATURES
+   ============================================================ #}
+
+<section>
+  <h2>Preparación de variables predictoras</h2>
+
+  <p>
+    El modelo utiliza variables meteorológicas y características
+    derivadas de la tabla maestra. Estas variables representan tanto
+    las condiciones del día actual como la evolución reciente del
+    sistema ambiental.
+  </p>
+
+  <h3>Grupos de variables</h3>
+
+  {{ tabla("1fr 2fr",
+    ["Grupo","Información representada"],
+    [
+      [
+        "🌡️ Meteorología",
+        "Temperatura media, máxima y mínima, humedad relativa, presión, viento y radiación solar."
+      ],
+      [
+        "🌧️ Precipitación",
+        "Lluvia diaria, acumulados de distintos periodos y días consecutivos sin lluvia."
+      ],
+      [
+        "⏳ Lags",
+        "Valores históricos de las variables en t−1, t−2, t−3 y t−7."
+      ],
+      [
+        "📈 Medias móviles",
+        "Promedios de 7 y 30 días para representar tendencias recientes."
+      ],
+      [
+        "🌍 Geográficas",
+        "Elevación, distancia al río y coordenadas del municipio, cuando corresponden al conjunto de variables utilizado."
+      ],
+      [
+        "🔄 Temporales",
+        "Representación cíclica de la estacionalidad mediante variables seno y coseno."
+      ]
+    ]
+  ) }}
+
+  <h3>Construcción de las variables objetivo</h3>
+
+  <p>
+    Los targets se generan dinámicamente para cada horizonte utilizando
+    el desplazamiento temporal dentro de cada municipio:
+  </p>
+
+  <div style="background:#f4f1ea;
+              padding:1rem;
+              border-left:4px solid rgb(23,93,62);
+              border-radius:4px;
+              margin:1rem 0;">
+    <code>target(t) = variable(t + h)</code>
+    <p style="margin-bottom:0;">
+      Para el piloto, h = 1. El modelo utiliza información disponible
+      hasta el día t para estimar el valor del día t+1.
+    </p>
+  </div>
+
+  <h3>Variables excluidas</h3>
+
+  <ul>
+    <li>
+      <code>date</code>, <code>municipio</code> y <code>year</code>
+      como identificadores o variables de partición.
+    </li>
+    <li>Los targets y cualquier variable que contenga información futura.</li>
+    <li>
+      <code>qc_aod_imputed</code>, que es un indicador de calidad y
+      no una variable predictora.
+    </li>
+    <li>
+      Las variables AOD en la corrida recomendada, debido a su
+      contribución inconsistente.
+    </li>
+    <li>
+      Columnas constantes, que se eliminan automáticamente.
+    </li>
+  </ul>
+
+  <p>
+    El conjunto recomendado es <code>base</code>: las variables
+    numéricas disponibles en el master, sin AOD, identificadores,
+    targets ni columnas constantes. El conjunto <code>aod</code>
+    se conserva únicamente para comparación.
+  </p>
+
+  <p>
+    La configuración <code>all</code> incorpora variables estáticas
+    y declaratorias históricas de ciclones, pero es exploratoria:
+    los conteos de ciclones pueden incluir acontecimientos posteriores
+    a la fecha de cada observación.
+  </p>
+</section>
+
+
+{# ============================================================
+   4. ENTRENAMIENTO Y VALIDACIÓN
+   ============================================================ #}
+
+<section>
+  <h2>Entrenamiento y validación temporal</h2>
+
+  <p>
+    Una evaluación aleatoria convencional puede producir resultados
+    demasiado optimistas en series meteorológicas, porque los días
+    consecutivos comparten condiciones y patrones estacionales.
+  </p>
+
+  <p>
+    Por esta razón, el proyecto utiliza
+    <strong>walk-forward validation con ventana expansiva</strong>.
+    Cada año se evalúa utilizando exclusivamente los años anteriores
+    para entrenar.
+  </p>
+
+  <h3>Esquema de validación</h3>
+
+  <div style="display:grid;
+              grid-template-columns:repeat(auto-fit,minmax(190px,1fr));
+              gap:1rem;
+              margin:1.5rem 0;">
+
+    {% for item in [
+      ("Fold 1","Train: años anteriores a 2023","Test: 2023"),
+      ("Fold 2","Train: años anteriores a 2024","Test: 2024"),
+      ("Fold 3","Train: años anteriores a 2025","Test: 2025"),
+      ("Fold 4","Train: años anteriores a 2026","Test: 2026")
+    ] %}
+    <div style="border:1px solid rgb(23,93,62);
+                border-radius:8px;
+                padding:1rem;
+                background:#f4f1ea;">
+      <strong>{{ item[0] }}</strong>
+      <p style="margin:.5rem 0;">{{ item[1] }}</p>
+      <span style="color:rgb(23,93,62);font-weight:bold;">
+        {{ item[2] }}
+      </span>
+    </div>
+    {% endfor %}
+  </div>
+
+  <p>
+    El conjunto de entrenamiento crece progresivamente en cada fold.
+    El año 2026 es parcial, por lo que su periodo de evaluación es
+    más corto.
+  </p>
+
+  <h3>Pipeline de procesamiento</h3>
+
+  <div style="display:flex;
+              flex-direction:column;
+              align-items:center;
+              gap:.5rem;
+              margin:1.5rem 0;">
+
+    {% for step in [
+      ("1. Tabla maestra","Datos diarios por municipio"),
+      ("2. Construcción del target","Shift temporal por municipio"),
+      ("3. Separación temporal","Train y test por año"),
+      ("4. Preprocesamiento","Imputación por mediana y StandardScaler"),
+      ("5. Entrenamiento","Modelo XGBoost"),
+      ("6. Evaluación","Métricas y comparación con baselines")
+    ] %}
+    <div style="width:min(100%,520px);
+                text-align:center;
+                background:#f4f1ea;
+                border:1px solid rgb(23,93,62);
+                border-radius:8px;
+                padding:.85rem;">
+      <strong>{{ step[0] }}</strong>
+      <div class="muted">{{ step[1] }}</div>
+    </div>
+    {% if not loop.last %}
+      <span style="color:rgb(23,93,62);font-size:1.3rem;">↓</span>
+    {% endif %}
+    {% endfor %}
+  </div>
+
+  <p>
+    El preprocesamiento y cualquier transformación que se ajuste
+    estadísticamente se aprende únicamente con los datos de
+    entrenamiento. XGBoost puede manejar NaN nativamente; la
+    imputación y estandarización no deben confundirse con una
+    exigencia intrínseca del algoritmo.
+  </p>
+
+  <h3>Control de fuga temporal</h3>
+
+  <p>
+    La auditoría de <code>rain_leakage.py</code> reconstruye las
+    variables derivadas y las compara con la tabla maestra.
+    También modifica las fuentes en fechas posteriores a cortes
+    aleatorios y comprueba que las características anteriores
+    permanezcan intactas.
+  </p>
+
+  <ul>
+    <li>53 features dinámicas auditadas.</li>
+    <li>12 cortes temporales aleatorios.</li>
+    <li>Las 53 features evaluadas reproducen las del master.</li>
+    <li>Las perturbaciones futuras no modifican las features pasadas.</li>
+  </ul>
+
+  <p>
+    Es importante distinguir las 53 variables dinámicas auditadas
+    del conjunto de 65 features numéricas de la configuración
+    <code>base</code>. Son inventarios distintos, no cifras
+    contradictorias de una misma corrida.
+  </p>
+</section>
+
+
+{# ============================================================
+   5. MÉTRICAS
+   ============================================================ #}
+
+<section>
+  <h2>Evaluación del rendimiento</h2>
+
+  <p>
+    Los dos tipos de problemas requieren métricas diferentes.
+    No basta con medir cuántas predicciones son correctas:
+    también es necesario evaluar la capacidad de discriminación,
+    el error y la mejora frente a modelos de referencia.
+  </p>
+
+  <h3>Clasificación: ocurrencia de lluvia</h3>
+
+  {{ tabla("1fr 2fr",
+    ["Métrica","Interpretación"],
+    [
+      [
+        "<strong>BSS</strong>",
+        "Brier Skill Score. Compara el error probabilístico del modelo con el de la climatología de referencia. Un valor positivo indica mejora."
+      ],
+      [
+        "<strong>ROC AUC</strong>",
+        "Mide la capacidad de ordenar correctamente días lluviosos y secos."
+      ],
+      [
+        "<strong>Precision</strong>",
+        "Proporción de predicciones positivas que realmente fueron días lluviosos."
+      ],
+      [
+        "<strong>Recall</strong>",
+        "Proporción de días lluviosos que el modelo consiguió identificar."
+      ],
+      [
+        "<strong>F1</strong>",
+        "Media armónica entre precision y recall."
+      ],
+      [
+        "<strong>ECE</strong>",
+        "Expected Calibration Error. Mide la diferencia entre probabilidades predichas y frecuencias observadas."
+      ]
+    ]
+  ) }}
+
+  <h3>Regresión: temperatura mínima</h3>
+
+  {{ tabla("1fr 2fr",
+    ["Métrica","Interpretación"],
+    [
+      [
+        "<strong>MAE</strong>",
+        "Error absoluto medio, expresado en °C."
+      ],
+      [
+        "<strong>RMSE</strong>",
+        "Raíz del error cuadrático medio; penaliza más los errores grandes."
+      ],
+      [
+        "<strong>R²</strong>",
+        "Proporción de variabilidad explicada por el modelo."
+      ],
+      [
+        "<strong>Skill</strong>",
+        "Mejora relativa del MAE respecto al baseline de referencia."
+      ]
+    ]
+  ) }}
+
+  <p>
+    Para regresión, el skill se calcula como:
+  </p>
+
+  <div style="background:#f4f1ea;
+              border-radius:8px;
+              padding:1.2rem;
+              text-align:center;
+              margin:1rem 0;">
+    <strong>
+      Skill = 1 − MAE(modelo) / MAE(baseline)
+    </strong>
+  </div>
+
+  <p>
+    Para lluvia, el BSS se compara con la climatología suavizada
+    por municipio y día del año. Un BSS positivo indica que el
+    modelo probabilístico supera esa referencia.
+  </p>
+</section>
+
+
+{# ============================================================
+   6. RESULTADOS DEL PILOTO
+   ============================================================ #}
+
+<section>
+  <h2>Resultados del piloto: Fase 2</h2>
+
+  <p>
+    La auditoría de alcance y rendimiento estableció qué predicciones
+    tienen suficiente habilidad para justificar su uso en el piloto.
+    Los resultados se comparan contra baselines suavizados y no
+    contra la climatología sin suavizar utilizada en los primeros
+    experimentos.
+  </p>
+
+  <h3>Ocurrencia de lluvia (≥ 1 mm)</h3>
+
+  <div style="display:grid;
+              grid-template-columns:repeat(auto-fit,minmax(140px,1fr));
+              gap:1rem;">
+    {{ indicador("0.234","BSS","Calibración de referencia de Fase 2") }}
+    {{ indicador("0.85","ROC AUC","Discriminación de días lluviosos") }}
+    {{ indicador("4 / 4","Folds positivos","Habilidad positiva en todos los años") }}
+  </div>
+
+  <p>
+    La señal predictiva se mantiene en los cuatro años evaluados,
+    pero disminuye considerablemente al pasar de h=1 a horizontes
+    más largos.
+  </p>
+
+  <h3>Temperatura mínima (T2M_MIN)</h3>
+
+  <div style="display:grid;
+              grid-template-columns:repeat(auto-fit,minmax(140px,1fr));
+              gap:1rem;">
+    {{ indicador("0.19","Skill","Frente al mejor baseline suavizado") }}
+    {{ indicador("4 / 4","Folds positivos","Habilidad positiva en todos los años") }}
+    {{ indicador("9 / 12","Comparaciones","El modelo global supera al municipal") }}
+  </div>
+
+  <h3>Comparación por horizonte</h3>
+
+  {{ tabla("1.3fr 1fr 1fr 1fr",
+    ["Objetivo","h = 1","h = 3","h = 7"],
+    [
+      [
+        "<strong>Lluvia (BSS)</strong>",
+        "<strong>0.24</strong>",
+        "Negativo",
+        "Negativo"
+      ],
+      [
+        "<strong>T2M_MIN (Skill)</strong>",
+        "<strong>0.19</strong>",
+        "0.03",
+        "-0.03"
+      ],
+      [
+        "<strong>T2M_MAX (Skill)</strong>",
+        "0.003",
+        "-0.04",
+        "-0.045"
+      ]
+    ]
+  ) }}
+
+  <p>
+    El resultado delimita el alcance operacional: probabilidad
+    de ocurrencia de lluvia y temperatura mínima global,
+    ambas con un horizonte de un día y resolución municipal.
+  </p>
+
+  <h3>Decisiones del piloto</h3>
+
+  <ul>
+    <li>
+      <strong>Conservar:</strong> clasificación de ocurrencia de
+      lluvia a h=1.
+    </li>
+    <li>
+      <strong>Conservar:</strong> regresión global de T2M_MIN a h=1.
+    </li>
+    <li>
+      <strong>Descartar del piloto:</strong> predicción de T2M_MAX
+      y monto de lluvia.
+    </li>
+    <li>
+      <strong>No ampliar:</strong> horizontes h=3 y h=7.
+    </li>
   </ul>
 </section>
 
-<section>
-  <h2>Skills by variable and horizon</h2>
-  {% set rows = [] %}
-  {% for v in metrics.variables %}
-    {% for h in v.horizons %}
-      {% set _ = rows.append([v.label, h.h, h.skill, h.bss, h.auc]) %}
-    {% endfor %}
-  {% endfor %}
-  {{ tabla(headers=["Variable","Horizon (days)","Skill","BSS","AUC"], rows=rows, caption="Walk-forward summary (placeholder)") }}
-</section>
-{% endblock %}
 
-{% block scripts %}
-<script>
-  document.addEventListener("DOMContentLoaded", () => {
-    fetch("{{ url_for('api.metrics') }}")
-      .then(r => r.json())
-      .then(data => ChequiCharts.skillBars("skill-bars", data))
-      .catch(() => { /* silent — placeholder only */ });
-  });
-</script>
+{# ============================================================
+   7. INTERPRETABILIDAD
+   ============================================================ #}
+
+<section>
+  <h2>Interpretabilidad del modelo: SHAP y LIME</h2>
+
+  <p>
+    Un modelo con buen rendimiento no necesariamente permite
+    comprender por qué produce una predicción. Para estudiar
+    su comportamiento, el proyecto incorpora una etapa de
+    explicabilidad sobre los modelos XGBoost congelados.
+  </p>
+
+  <h3>SHAP (SHapley Additive exPlanations)</h3>
+
+  <p>
+    SHAP utiliza valores derivados de la teoría de juegos para
+    asignar a cada variable una contribución a la predicción.
+    Permite estudiar tanto el comportamiento global del modelo
+    como las razones detrás de una predicción individual.
+  </p>
+
+  <ul>
+    <li>
+      <strong>Importancia global:</strong> identifica las variables
+      que concentran mayor impacto en las predicciones.
+    </li>
+    <li>
+      <strong>Beeswarm:</strong> muestra la distribución y dirección
+      de las contribuciones SHAP.
+    </li>
+    <li>
+      <strong>Waterfall:</strong> descompone una predicción individual
+      desde el valor base hasta el resultado final.
+    </li>
+    <li>
+      <strong>Force plot:</strong> representa las fuerzas que aumentan
+      o disminuyen una predicción.
+    </li>
+    <li>
+      <strong>Estabilidad:</strong> compara la importancia de las
+      variables entre mitades del periodo de entrenamiento.
+    </li>
+  </ul>
+
+  <h3>LIME (Local Interpretable Model-agnostic Explanations)</h3>
+
+  <p>
+    LIME explica predicciones individuales mediante un modelo
+    interpretable local. En este proyecto complementa SHAP
+    utilizando los mismos casos seleccionados, lo que permite
+    comprobar si ambos métodos coinciden en las variables más
+    relevantes y en la dirección de sus efectos.
+  </p>
+
+  <h3>Casos analizados</h3>
+
+  {{ tabla("1fr 2fr",
+    ["Tipo","Selección"],
+    [
+      [
+        "<strong>Días típicos</strong>",
+        "Predicciones representativas en los percentiles 25 y 75."
+      ],
+      [
+        "<strong>Predicciones inciertas</strong>",
+        "Casos de lluvia con mayor incertidumbre."
+      ],
+      [
+        "<strong>Eventos no detectados</strong>",
+        "Días lluviosos que el clasificador no identificó."
+      ],
+      [
+        "<strong>Falsas alarmas</strong>",
+        "Días secos clasificados incorrectamente como lluviosos."
+      ],
+      [
+        "<strong>Errores térmicos</strong>",
+        "Mayores sobreestimaciones y subestimaciones de T2M_MIN."
+      ]
+    ]
+  ) }}
+
+  <h3>Resultados de importancia: test 2025</h3>
+
+  <p>
+    El análisis de SHAP identifica diferentes patrones según
+    el objetivo. En lluvia, las variables de precipitación
+    del mismo día tienen una influencia destacada. En temperatura,
+    predomina la persistencia térmica.
+  </p>
+
+  <h4>Clasificación de lluvia</h4>
+
+  {{ barra("dom_prectot_mean", 13, 15, "13%") }}
+  {{ barra("dom_precip_mean", 7, 15, "7%") }}
+  {{ barra("Dewpoint", 7, 15, "7%") }}
+
+  <p class="muted">
+    Porcentajes de impacto reportados en el análisis global de SHAP.
+    Las variables mostradas son las principales mencionadas en el README,
+    no una lista exhaustiva.
+  </p>
+
+  <h4>Regresión de temperatura mínima</h4>
+
+  {{ barra("T2M_MIN actual", 27, 30, "27%") }}
+
+  <p>
+    La temperatura mínima del día actual concentra el 27% del
+    impacto, seguida por T2M y el punto de rocío. Esto indica
+    que parte importante de la capacidad predictiva proviene
+    de la persistencia de las condiciones térmicas.
+  </p>
+
+  <h3>Acuerdo entre SHAP y LIME</h3>
+
+  {{ tabla("1.3fr 1fr 1fr",
+    ["Indicador","Lluvia","T2M_MIN"],
+    [
+      [
+        "<strong>Solapamiento top-5</strong>",
+        "64–80%",
+        "64–80%"
+      ],
+      [
+        "<strong>Acuerdo de dirección</strong>",
+        "100%",
+        "100%"
+      ],
+      [
+        "<strong>Casos seleccionados</strong>",
+        "Coherentes",
+        "Coherentes"
+      ]
+    ]
+  ) }}
+
+  <p>
+    El acuerdo entre ambos métodos respalda la consistencia
+    de las explicaciones locales analizadas. Sin embargo,
+    una atribución SHAP no demuestra causalidad: las variables
+    meteorológicas correlacionadas pueden compartir o repartir
+    su contribución.
+  </p>
+</section>
+
+
+{# ============================================================
+   8. EXPAI: EVALUACIÓN DE EXPLICABILIDAD
+   ============================================================ #}
+
+<section>
+  <h2>Evaluación de confiabilidad e interpretabilidad</h2>
+
+  <p>
+    El módulo <code>exp_ai</code> no se limita a generar
+    explicaciones visuales. Evalúa si estas son suficientemente
+    transparentes, consistentes y equilibradas para respaldar
+    el uso del modelo.
+  </p>
+
+  <p>
+    La evaluación utiliza seis criterios, clasificados en
+    niveles HIGH, MEDIUM y LOW.
+  </p>
+
+  {{ tabla("1.2fr 2fr",
+    ["Criterio","Qué evalúa"],
+    [
+      [
+        "<strong>Transparency</strong>",
+        "Error de aditividad SHAP y estabilidad de rankings entre mitades del año."
+      ],
+      [
+        "<strong>Consistency</strong>",
+        "Coincidencia entre SHAP y LIME en las cinco variables principales y en sus direcciones."
+      ],
+      [
+        "<strong>Interpretability</strong>",
+        "Concentración del impacto predictivo en las cinco variables principales."
+      ],
+      [
+        "<strong>Trustworthiness</strong>",
+        "Habilidad, calibración, equilibrio del error municipal y ausencia de alertas."
+      ],
+      [
+        "<strong>Stakeholder Readiness</strong>",
+        "Facilidad de comunicar las principales variables y concentración de sus contribuciones."
+      ],
+      [
+        "<strong>Ethical Considerations</strong>",
+        "Riesgos de variables proxy, diferencias municipales, alcance y licencias."
+      ]
+    ]
+  ) }}
+
+  <h3>Resultados de la evaluación</h3>
+
+  {{ tabla("1.7fr 1fr 1fr",
+    ["Criterio","Lluvia","T2M_MIN"],
+    [
+      ["Transparency","HIGH","HIGH"],
+      ["Consistency","HIGH","HIGH"],
+      ["Interpretability","MEDIUM","HIGH"],
+      ["Trustworthiness","MEDIUM","MEDIUM"],
+      ["Stakeholder Readiness","LOW","MEDIUM"],
+      ["Ethical Considerations","MEDIUM","MEDIUM"]
+    ]
+  ) }}
+
+  <div style="background:#f4f1ea;
+              border-left:5px solid rgb(23,93,62);
+              border-radius:6px;
+              padding:1.25rem;
+              margin:1.5rem 0;">
+    <strong>Veredicto global: PARTIALLY EXPLAINABLE</strong>
+    <p style="margin:.5rem 0;">
+      Puntuación media: 1.33 / 2.
+    </p>
+    <p style="margin-bottom:0;">
+      Las explicaciones son consistentes, pero todavía existen
+      limitaciones de concentración de importancia, persistencia
+      y preparación para su comunicación a usuarios finales.
+    </p>
+  </div>
+</section>
+
+
+{# ============================================================
+   9. RESULTADOS EXPAI
+   ============================================================ #}
+
+<section>
+  <h2>Rendimiento de los modelos explicados</h2>
+
+  <p>
+    Los siguientes resultados corresponden a la evaluación
+    <code>exp_ai</code>, que utiliza un protocolo independiente:
+    entrenamiento con años anteriores a 2025, purga temporal
+    y test exclusivo de 2025.
+  </p>
+
+  <p>
+    En esta etapa se ajustaron hiperparámetros mediante
+    walk-forward con los años 2023 y 2024. El año 2025
+    permaneció reservado para la evaluación final.
+  </p>
+
+  {{ tabla("1.2fr 1fr 1fr",
+    ["Métrica","Lluvia","T2M_MIN"],
+    [
+      ["Objetivo","rain_occ","t2m_min"],
+      ["AUC","0.892","—"],
+      ["BSS","0.258","—"],
+      ["Brier Score","0.096","—"],
+      ["ECE","0.033","—"],
+      ["MAE","—","0.989 °C"],
+      ["R²","—","0.854"],
+      ["Skill","—","0.212"],
+      ["Features","76","76"]
+    ]
+  ) }}
+
+  <h3>Hiperparámetros seleccionados</h3>
+
+  {{ tabla("1.3fr 1fr 1fr",
+    ["Parámetro","Lluvia","T2M_MIN"],
+    [
+      ["max_depth","3","3"],
+      ["learning_rate","0.05","0.03"],
+      ["n_estimators","400","600"]
+    ]
+  ) }}
+
+  <p>
+    La selección de hiperparámetros se realiza utilizando
+    los años de validación y no el año de test. Así se evita
+    utilizar el resultado final para escoger la configuración
+    del modelo.
+  </p>
+</section>
+
+
+{# ============================================================
+   10. COMPARACIÓN CON DEEP LEARNING
+   ============================================================ #}
+
+<section>
+  <h2>Comparación con Deep Learning</h2>
+
+  <p>
+    El proyecto evaluó posteriormente si una arquitectura
+    LSTM multivariante podía superar a los modelos XGBoost
+    congelados en las dos tareas del piloto.
+  </p>
+
+  <p>
+    Se utilizó el mismo master, los mismos años de evaluación
+    y los baselines de referencia. El benchmark probó cinco
+    semillas, cuatro folds y tres configuraciones:
+    <code>rain_only</code>, <code>t2m_only</code> y
+    <code>multitask</code>.
+  </p>
+
+  <h3>Comparación del skill por objetivo</h3>
+
+  {{ tabla("1.3fr 1fr 1fr",
+    ["Modelo","Lluvia (BSS)","T2M_MIN (Skill)"],
+    [
+      ["XGBoost","0.236","0.190"],
+      ["LSTM multitask","0.208","0.165"],
+      ["LSTM single-task","0.204","0.152"]
+    ]
+  ) }}
+
+  <p>
+    Estos valores son las medias de los cuatro folds y corresponden
+    al benchmark de Deep Learning, no a los resultados del test
+    individual de 2025 presentado en la sección anterior.
+  </p>
+
+  <h3>Veredicto del benchmark</h3>
+
+  {{ tabla("1.3fr 1fr 1fr",
+    ["Indicador","Lluvia","T2M_MIN"],
+    [
+      ["Ganancia media vs XGBoost","-0.027","-0.025"],
+      ["Folds ganados por LSTM","1 / 4","1 / 4"],
+      ["Diferencia multitask-single","+0.005","+0.013"],
+      ["Veredicto","MACHINE LEARNING SUFFICIENT","MACHINE LEARNING SUFFICIENT"]
+    ]
+  ) }}
+
+  <p>
+    El LSTM no supera de forma consistente a XGBoost en ninguno
+    de los dos objetivos. La arquitectura multitarea tampoco
+    presenta una mejora concluyente frente a los modelos
+    entrenados por separado.
+  </p>
+
+  <p>
+    Por tanto, el proyecto conserva XGBoost como solución del
+    piloto. La mayor complejidad computacional del Deep Learning
+    no se traduce en una mejora predictiva suficiente para
+    justificar su implementación operacional.
+  </p>
+</section>
+
+
+{# ============================================================
+   11. LIMITACIONES
+   ============================================================ #}
+
+<section>
+  <h2>Limitaciones y consideraciones operacionales</h2>
+
+  <ul>
+    <li>
+      <strong>Dependencia temporal:</strong> las condiciones
+      meteorológicas consecutivas no son independientes y los
+      municipios comparten sistemas climáticos.
+    </li>
+    <li>
+      <strong>Resolución espacial:</strong> los resultados son
+      municipales, no permiten inferir condiciones a escala
+      de colonia o vecindario.
+    </li>
+    <li>
+      <strong>Calibración:</strong> el clasificador de lluvia
+      presenta sobreconfianza en las probabilidades originales.
+      La calibración posterior reduce ECE, pero no mejora el BSS.
+    </li>
+    <li>
+      <strong>Persistencia:</strong> la temperatura actual es
+      una de las principales fuentes de información para
+      predecir la temperatura mínima del día siguiente.
+    </li>
+    <li>
+      <strong>Datos incompletos:</strong> las fuentes NASA POWER,
+      CHIRPS y MAIAC pueden recibir revisiones históricas.
+    </li>
+    <li>
+      <strong>Evaluación limitada:</strong> solo existen cuatro
+      folds anuales y el periodo de 2026 es parcial.
+    </li>
+    <li>
+      <strong>Generalización:</strong> las diferencias pequeñas
+      entre folds no deben interpretarse como evidencia
+      concluyente de superioridad.
+    </li>
+    <li>
+      <strong>Interpretabilidad:</strong> SHAP y LIME describen
+      atribuciones del modelo, no relaciones causales.
+    </li>
+  </ul>
+</section>
+
+
+{# ============================================================
+   12. CONCLUSIÓN
+   ============================================================ #}
+
+<section>
+  <h2>Conclusión</h2>
+
+  <p>
+    XGBoost constituye la solución seleccionada para el piloto
+    de predicción ambiental de ChequiProyecto. Su capacidad
+    para identificar patrones no lineales, aprovechar variables
+    meteorológicas derivadas y mantener habilidad en la
+    validación temporal permite abordar dos objetivos concretos:
+    la ocurrencia de lluvia y la temperatura mínima del día siguiente.
+  </p>
+
+  <p>
+    La evaluación demuestra que no todos los fenómenos ni
+    horizontes presentan suficiente señal predictiva. Por ello,
+    el alcance se restringe a los objetivos que superan los
+    baselines de referencia, evitando presentar como operativas
+    predicciones que no han demostrado habilidad.
+  </p>
+
+  <p>
+    Finalmente, la incorporación de SHAP, LIME y la evaluación
+    de confiabilidad permite estudiar no solo cuánto acierta
+    el modelo, sino también qué variables influyen en sus
+    decisiones y bajo qué condiciones sus resultados deben
+    interpretarse con precaución.
+  </p>
+
+  <div style="background:#f4f1ea;
+              border:1px solid rgb(23,93,62);
+              border-radius:8px;
+              padding:1.25rem;
+              margin:1.5rem 0;">
+    <strong>Alcance final del piloto</strong>
+    <ul style="margin-bottom:0;">
+      <li>Ocurrencia de lluvia ≥ 1 mm: h = 1.</li>
+      <li>Temperatura mínima T2M_MIN: h = 1.</li>
+      <li>11 municipios de Aguascalientes.</li>
+      <li>Validación temporal y comparación con baselines.</li>
+      <li>Interpretabilidad y evaluación de confiabilidad.</li>
+    </ul>
+  </div>
+</section>
+
 {% endblock %}
