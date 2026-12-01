@@ -1,15 +1,26 @@
+
 from __future__ import annotations
-from flask import Blueprint, jsonify, request
+
+import json
+from pathlib import Path
+
+from flask import (
+    Blueprint,
+    abort,
+    current_app,
+    jsonify,
+    request,
+    send_from_directory,
+)
+
 from ..services import alerts as alerts_service
 from ..services import functionality as functionality_service
 from ..services import metrics as metrics_service
 from ..services import predictions as predictions_service
 
+
 bp = Blueprint("api", __name__, url_prefix="/api")
 
-# JSON endpoints. All currently unavailable data is returned from a mock file so the
-# frontend can be built and reviewed today.  !!!!!!!!!11 When the model artifacts are wired in, 
-# replace the service calls 
 
 @bp.get("/predictions")
 def predictions():
@@ -30,3 +41,75 @@ def metrics():
 @bp.get("/functionality")
 def functionality():
     return jsonify(functionality_service.all_blocks())
+
+
+# ---------------------------------------------------------------------
+# SHAP paths
+# ---------------------------------------------------------------------
+
+def get_exp_ai_outputs_dir() -> Path:
+    src_dir = Path(current_app.root_path).parent
+    return src_dir / "pipeline" / "exp_ai" / "outputs"
+
+
+def get_shap_json_dir() -> Path:
+    return get_exp_ai_outputs_dir() / "json"
+
+
+def get_shap_images_dir() -> Path:
+    return get_exp_ai_outputs_dir() / "images"
+
+
+# ---------------------------------------------------------------------
+# SHAP JSON endpoints
+# ---------------------------------------------------------------------
+
+@bp.get("/shap-data/<target>")
+def shap_data(target: str):
+    if target not in ("rain_occ", "t2m_min"):
+        abort(404)
+
+    path = get_shap_json_dir() / f"shap_{target}.json"
+
+    if not path.is_file():
+        abort(404, description=f"SHAP data not found for target: {target}")
+
+    try:
+        with path.open("r", encoding="utf-8") as file:
+            data = json.load(file)
+    except json.JSONDecodeError:
+        current_app.logger.exception("Invalid SHAP JSON: %s", path)
+        abort(500, description="The SHAP JSON file is invalid.")
+
+    return jsonify(data)
+
+
+@bp.get("/shap-dashboard")
+def shap_dashboard():
+    path = get_shap_json_dir() / "dashboard.json"
+
+    if not path.is_file():
+        abort(404, description="SHAP dashboard JSON not found.")
+
+    try:
+        with path.open("r", encoding="utf-8") as file:
+            data = json.load(file)
+    except json.JSONDecodeError:
+        current_app.logger.exception("Invalid SHAP dashboard JSON: %s", path)
+        abort(500, description="The SHAP dashboard JSON is invalid.")
+
+    return jsonify(data)
+
+
+# ---------------------------------------------------------------------
+# SHAP image endpoint
+# ---------------------------------------------------------------------
+
+@bp.get("/shap-images/<path:filename>")
+def shap_image(filename: str):
+    image_dir = get_shap_images_dir()
+
+    if not image_dir.is_dir():
+        abort(404, description="SHAP images directory not found.")
+
+    return send_from_directory(image_dir, filename)

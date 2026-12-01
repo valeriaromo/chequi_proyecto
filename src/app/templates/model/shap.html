@@ -1,35 +1,479 @@
+
 {% extends "base.html" %}
+
 {% block title %}SHAP. ChequiProyecto{% endblock %}
 
 {% block content %}
+
+<!-- HEADER -->
 <section class="page-head">
-  <h1>{{ block.title }}</h1>
-  <p class="muted">{{ block.summary }}</p>
+    <h1>{{ block.title }}</h1>
+    <p class="muted">{{ block.summary }}</p>
 </section>
 
+
+<!-- INTRODUCTION -->
 <section>
-  <h2>How the tool works</h2>
-  <p>{{ block.how_it_is_used }}</p>
-  <ul>
-    {% for k in block.key_takeaways %}<li>{{ k }}</li>{% endfor %}
-  </ul>
+    <h2>What is SHAP?</h2>
+
+    <p>
+        SHAP (SHapley Additive exPlanations) is an explainability method
+        based on Shapley values from cooperative game theory. It estimates
+        how much each feature contributes to a model prediction relative
+        to a reference prediction.
+    </p>
+
+    <p>
+        Unlike conventional feature importance, SHAP provides both a
+        global view of model behavior and local explanations for individual
+        predictions. This makes it possible to investigate which
+        environmental variables influence the prediction of rainfall
+        occurrence or minimum temperature.
+    </p>
+
+    <article class="card">
+        <header>
+            <h3>How to interpret a SHAP explanation</h3>
+        </header>
+
+        <dl class="kv">
+            <dt>Positive SHAP value</dt>
+            <dd>Pushes the model output upward.</dd>
+
+            <dt>Negative SHAP value</dt>
+            <dd>Pushes the model output downward.</dd>
+
+            <dt>Magnitude</dt>
+            <dd>Indicates contribution strength.</dd>
+
+            <dt>Base value</dt>
+            <dd>Reference model output.</dd>
+        </dl>
+    </article>
 </section>
 
+
+<!-- IMPLEMENTATION -->
 <section>
-  <h2>Example — one forecast explained</h2>
-  <div id="shap-waterfall" style="height:360px;"></div>
+    <h2>How SHAP is used in ChequiProyecto</h2>
+
+    <p>
+        The explainability pipeline is applied to the frozen XGBoost
+        models selected after the Deep Learning validation stage.
+        It focuses on two prediction tasks at a one-day horizon:
+    </p>
+
+    <div class="cards">
+
+        <article class="card">
+            <header>
+                <h3>Rain occurrence</h3>
+                <span class="badge badge-ok">Classification</span>
+            </header>
+
+            <p>
+                Probability of precipitation equal to or greater than
+                1 mm on the following day.
+            </p>
+        </article>
+
+        <article class="card">
+            <header>
+                <h3>Minimum temperature</h3>
+                <span class="badge badge-ok">Regression</span>
+            </header>
+
+            <p>
+                Prediction of the next day's minimum temperature
+                (T2M_MIN).
+            </p>
+        </article>
+
+    </div>
+
+    <p>
+        The explainability experiment uses 2025 as its test year.
+        Models are trained using data from previous years, with a temporal
+        purge to prevent training targets from overlapping the test period.
+        The experiment uses 76 features.
+    </p>
+
+    <p>The pipeline combines TreeSHAP, LIME and an assessment stage:</p>
+
+    <ol>
+        <li><strong>Train:</strong> fits the XGBoost models using historical data.</li>
+        <li><strong>SHAP analysis:</strong> calculates global importance, temporal stability and local explanations.</li>
+        <li><strong>LIME analysis:</strong> independently explains the same selected prediction cases.</li>
+        <li><strong>Assessment:</strong> evaluates transparency, consistency, interpretability, trustworthiness and stakeholder readiness.</li>
+        <li><strong>Report:</strong> consolidates the results and limitations.</li>
+    </ol>
 </section>
+
+
+<!-- GLOBAL IMPORTANCE -->
+<section>
+    <h2>Global feature importance</h2>
+
+    <p>
+        Global SHAP importance summarizes the average magnitude of
+        feature contributions across the evaluated observations.
+        It helps identify which environmental variables have the
+        greatest influence on model predictions.
+    </p>
+
+    <p>
+        Select a prediction task to explore its SHAP results:
+    </p>
+
+    <div class="cards">
+        <article class="card">
+            <header>
+                <h3>Prediction target</h3>
+            </header>
+
+            <select id="shap-target">
+                <option value="t2m_min">Minimum temperature (T2M_MIN)</option>
+                <option value="rain_occ">Rain occurrence</option>
+            </select>
+        </article>
+
+        <article class="card">
+            <header>
+                <h3>Explainability experiment</h3>
+            </header>
+
+            <dl class="kv">
+                <dt>Test year</dt>
+                <dd>2025</dd>
+
+                <dt>Features</dt>
+                <dd>76</dd>
+
+                <dt>Model</dt>
+                <dd>XGBoost</dd>
+
+                <dt>Horizon</dt>
+                <dd>1 day</dd>
+            </dl>
+        </article>
+    </div>
+
+    <!-- Dynamic SHAP metrics -->
+    <div id="shap-metrics" class="cards"></div>
+
+    <!-- Dynamic feature importance -->
+    <figure class="chart-card">
+        <figcaption>Mean absolute SHAP values</figcaption>
+        <div id="shap-importance" style="height: 420px;"></div>
+    </figure>
+
+    <!-- SHAP summary image -->
+    <figure class="chart-card">
+        <figcaption>SHAP Summary Plot</figcaption>
+
+        <p class="muted">
+            Distribution of SHAP values across observations, showing
+            feature influence and contribution direction.
+        </p>
+
+        <div class="chart-canvas-wrap">
+            <img
+                id="shap-summary-image"
+                src="/api/shap-images/t2m_min_shap_summary.png"
+                alt="SHAP summary plot for minimum temperature"
+                style="display:block; width:100%; height:auto; object-fit:contain;"
+            >
+        </div>
+    </figure>
+
+    <p class="muted">
+        These percentages correspond to the 2025 explainability
+        experiment and should not be interpreted as causal effects.
+    </p>
+</section>
+
+
+<!-- LOCAL EXPLANATION -->
+<section>
+    <h2>Local explanation — one forecast</h2>
+
+    <p>
+        Global importance describes the model as a whole, but it does
+        not explain why a particular prediction was generated.
+        A local SHAP waterfall decomposes an individual prediction
+        into its feature contributions.
+    </p>
+
+    <p>
+        Starting from the base value, each feature moves the prediction
+        upward or downward until the model output is reached.
+        The largest contributions are the most influential for
+        that specific observation.
+    </p>
+
+    <article class="card">
+        <header>
+            <h3>Select an observation</h3>
+        </header>
+
+        <select id="shap-case">
+            <option value="typical_p25">Typical case (P25)</option>
+            <option value="typical_p75">Typical case (P75)</option>
+            <option value="largest_overestimate">Largest overestimate</option>
+            <option value="largest_underestimate">Largest underestimate</option>
+        </select>
+
+        <div id="shap-case-details">
+            <p class="muted">
+                Select a case to inspect its individual explanation.
+            </p>
+        </div>
+    </article>
+
+    <!-- Waterfall generated by the SHAP pipeline -->
+    <figure class="chart-card">
+    <figcaption>SHAP Waterfall Plot</figcaption>
+
+    <img
+        id="shap-waterfall-image"
+        src=""
+        alt="SHAP waterfall plot"
+        style="display:none; width:100%; height:auto; object-fit:contain;"
+    >
+
+    <p id="shap-waterfall-placeholder" class="muted">
+        Select a prediction target and observation to load its waterfall plot.
+    </p>
+</figure>
+</section>
+
+
+<!-- CASE SELECTION -->
+<section>
+    <h2>Which cases are explained?</h2>
+
+    <p>
+        SHAP and LIME explain the same selected observations.
+        The experiment includes representative and critical cases
+        to examine model behavior under different conditions.
+    </p>
+
+    <div class="cards">
+
+        <article class="card">
+            <header>
+                <h3>Typical cases</h3>
+            </header>
+            <p>
+                Observations at the 25th and 75th percentiles
+                of the model prediction.
+            </p>
+        </article>
+
+        <article class="card">
+            <header>
+                <h3>Uncertain rainfall prediction</h3>
+            </header>
+            <p>
+                A case where the model has greater prediction uncertainty.
+            </p>
+        </article>
+
+        <article class="card">
+            <header>
+                <h3>Missed rainfall event</h3>
+            </header>
+            <p>
+                An observed event that the model failed to predict.
+            </p>
+        </article>
+
+        <article class="card">
+            <header>
+                <h3>False rainfall alarm</h3>
+            </header>
+            <p>
+                A predicted event that did not occur.
+            </p>
+        </article>
+
+        <article class="card">
+            <header>
+                <h3>Temperature errors</h3>
+            </header>
+            <p>
+                Cases with the largest overestimation and underestimation.
+            </p>
+        </article>
+
+    </div>
+</section>
+
+
+<!-- SHAP AND LIME -->
+<section>
+    <h2>SHAP vs. LIME: explanation consistency</h2>
+
+    <p>
+        SHAP and LIME use different approaches to explain model
+        predictions. Comparing them provides an additional check
+        on whether the identified drivers are consistent.
+    </p>
+
+    <p>The comparison considers two aspects:</p>
+
+    <ul>
+        <li>
+            <strong>Top-5 overlap:</strong> how many of the five most
+            important features are shared by both methods.
+        </li>
+        <li>
+            <strong>Sign agreement:</strong> whether both methods
+            identify the same direction of contribution.
+        </li>
+    </ul>
+
+    <div class="table-wrap">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Evaluation</th>
+                    <th>Rain occurrence</th>
+                    <th>Minimum temperature</th>
+                </tr>
+            </thead>
+
+            <tbody>
+                <tr>
+                    <td>SHAP–LIME top-5 overlap</td>
+                    <td>64–80%</td>
+                    <td>64–80%</td>
+                </tr>
+
+                <tr>
+                    <td>Sign agreement</td>
+                    <td>100%</td>
+                    <td>100%</td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+
+    <p class="muted">
+        The overlap range summarizes the selected cases; it is not
+        a single global agreement score for all observations.
+    </p>
+</section>
+
+
+<!-- LIMITATIONS -->
+<section>
+    <h2>Interpretation and limitations</h2>
+
+    <div class="cards">
+
+        <article class="card">
+            <header>
+                <h3>Correlated variables</h3>
+            </header>
+            <p>
+                Related features, such as solar radiation and its
+                lagged values, may receive contributions with
+                opposite directions.
+            </p>
+        </article>
+
+        <article class="card">
+            <header>
+                <h3>Persistence</h3>
+            </header>
+            <p>
+                The minimum-temperature model relies heavily on today's
+                T2M_MIN, indicating that part of its predictive ability
+                comes from temporal continuity.
+            </p>
+        </article>
+
+        <article class="card">
+            <header>
+                <h3>Limited temporal evaluation</h3>
+            </header>
+            <p>
+                The explainability assessment uses one test year (2025),
+                so it does not establish stability across multiple
+                independent test years.
+            </p>
+        </article>
+
+        <article class="card">
+            <header>
+                <h3>Spatial scope</h3>
+            </header>
+            <p>
+                The explanations apply to 11 municipalities and daily
+                municipal-scale predictions, not neighborhood-level conditions.
+            </p>
+        </article>
+
+    </div>
+
+    <p>
+        SHAP explains how the model distributes its prediction
+        among the input features. It does not establish that a
+        particular environmental variable causes the predicted outcome.
+    </p>
+</section>
+
+
+<!-- CONCLUSION -->
+<section>
+    <h2>Overall assessment</h2>
+
+    <article class="card">
+        <header>
+            <h3>Explainability assessment</h3>
+            <span class="badge badge-alerta">Partially explainable</span>
+        </header>
+
+        <p>
+            The explainability assessment classifies the XGBoost pilot
+            as <strong>PARTIALLY EXPLAINABLE</strong>, with an average
+            score of 1.33 out of 2 across the six evaluation criteria.
+        </p>
+    </article>
+
+    <p>
+        Both prediction tasks show high transparency and consistency
+        between SHAP and LIME. However, the rainfall model distributes
+        its impact across several features, while the temperature
+        model depends substantially on the current minimum temperature.
+        These characteristics limit how confidently the predictions
+        can be communicated to stakeholders.
+    </p>
+
+    <p>
+        SHAP therefore complements predictive performance evaluation:
+        it helps identify the variables behind the model's behavior,
+        investigate errors and understand the limitations of the
+        environmental risk predictions.
+    </p>
+</section>
+
 {% endblock %}
 
+
 {% block scripts %}
+
+<script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+
+<script src="{{ url_for('static', filename='js/shap.js') }}"></script>
+
 <script>
-  // PLACEHOLDER: real SHAP values come from the trained model.
-  // TODO(modelo): replace with values from the pipeline.
-  document.addEventListener("DOMContentLoaded", () => {
-    fetch("{{ url_for('api.metrics') }}")
-      .then(r => r.json())
-      .then(data => ChequiShap.waterfall("shap-waterfall", data.shap_example))
-      .catch(() => {});
-  });
+document.addEventListener("DOMContentLoaded", () => {
+    if (window.ChequiShap && typeof ChequiShap.init === "function") {
+        ChequiShap.init();
+    }
+});
 </script>
+
 {% endblock %}

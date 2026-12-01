@@ -48,25 +48,42 @@
     ]
   },
   {
-    "slug": "anomalias-climatologia",
-    "title": "Anomalías y climatología",
-    "summary": "Una anomalía es la diferencia entre el valor de un día y lo que es normal para esa fecha. La climatología es ese valor normal, calculado con años anteriores.",
-    "how_it_is_used": "Para el PCA y para el modelo restamos a cada variable su climatología (promedio por día del año y por municipio, suavizado a 15 días). Así se elimina el ciclo anual y se estudia lo que cambia día a día. La climatología también sirve como referencia para medir si el modelo aporta algo.",
+    "slug": "kmeans",
+    "title": "K-Means. Segmentación de regímenes ambientales",
+    "summary": "Algoritmo de clustering que agrupa observaciones con características similares para identificar patrones y regímenes ambientales.",
+    "how_it_is_used": "Agrupa los registros municipio-mes a partir de variables meteorológicas agregadas. Se aplica PCA como paso previo y se evalúan distintos valores de K mediante métricas de cohesión, separación y estabilidad.",
     "key_takeaways": [
-      "Quita el efecto de las estaciones del año.",
-      "Permite ver patrones de tiempo real, no solo el calendario.",
-      "En la validación se calcula solo con los años de entrenamiento para no usar información futura."
+      "Identifica grupos de municipios-mes con comportamientos meteorológicos similares.",
+      "Compara diferentes números de clusters mediante inercia y silhouette.",
+      "Evalúa la calidad de los grupos con Davies-Bouldin y Calinski-Harabasz.",
+      "Analiza la estabilidad mediante bootstrap y ARI, así como la relación con municipio y mes mediante NMI.",
+      "Es una herramienta descriptiva y exploratoria: no genera predicciones."
     ]
   },
   {
-    "slug": "skill-bss",
-    "title": "Skill y Brier Skill Score. Métricas de evaluación",
-    "summary": "Estas métricas comparan el modelo contra una referencia climatológica. Un valor mayor que 0 significa que el modelo la supera; 1 sería un pronóstico perfecto.",
-    "how_it_is_used": "Para la temperatura mínima usamos el skill basado en el error cuadrático. Para la lluvia, que es una probabilidad, usamos el Brier Skill Score (BSS). Las dos se calculan por horizonte con la validación walk-forward y deciden qué modelos entran a producción.",
+    "slug": "lstm",
+    "title": "LSTM. Evaluación de Deep Learning multivariante",
+    "summary": "Red neuronal recurrente diseñada para aprender patrones temporales a partir de secuencias de observaciones.",
+    "how_it_is_used": "Se implementó una arquitectura LSTM multitarea para evaluar si una ventana de 30 días de variables meteorológicas podía mejorar las predicciones de lluvia y temperatura mínima frente a XGBoost. Se realizaron pruebas con cinco semillas, cuatro folds y configuraciones de uno o varios objetivos.",
     "key_takeaways": [
-      "Miden la mejora real sobre un pronóstico basado en el clima normal.",
-      "El BSS se usa para probabilidades, como la de lluvia.",
-      "Un modelo con skill menor o igual a 0 no se despliega."
+      "Procesa secuencias temporales de 30 días por municipio.",
+      "Utiliza una arquitectura LSTM compartida con una cabeza de salida para cada objetivo.",
+      "Evalúa configuraciones de lluvia, temperatura mínima y aprendizaje multitarea.",
+      "Emplea early stopping y validación walk-forward.",
+      "El resultado fue MACHINE LEARNING SUFFICIENT: LSTM no superó consistentemente a XGBoost."
+    ]
+  },
+  {
+    "slug": "lime",
+    "title": "LIME. Explicabilidad local de predicciones",
+    "summary": "Técnica de inteligencia artificial explicable que aproxima el comportamiento de un modelo alrededor de una observación para identificar qué variables influyen en una predicción individual.",
+    "how_it_is_used": "Se utiliza para explicar los mismos casos seleccionados para SHAP. Posteriormente, se comparan las variables más importantes y la dirección de sus contribuciones para evaluar la consistencia entre ambos métodos.",
+    "key_takeaways": [
+      "Explica predicciones individuales mediante aproximaciones locales.",
+      "Complementa las explicaciones generadas con SHAP.",
+      "Compara la coincidencia de las cinco variables principales.",
+      "Evalúa el acuerdo en la dirección de las contribuciones.",
+      "Ayuda a detectar explicaciones inestables o contradictorias."
     ]
   },
   {
