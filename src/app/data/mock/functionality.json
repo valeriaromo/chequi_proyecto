@@ -16,28 +16,24 @@
     "slug": "xgboost",
     "title": "XGBoost. Predicción ambiental con Gradient Boosting",
     "summary": "Modelo de aprendizaje automático basado en árboles de decisión y Gradient Boosting que identifica patrones no lineales en variables meteorológicas para anticipar la ocurrencia de lluvia y la temperatura mínima en los municipios de Aguascalientes.",
-    "how_it_is_used": "XGBoost se utiliza para resolver dos tareas de predicción supervisada a escala municipal: clasificación de la ocurrencia de lluvia (precipitación ≥ 1 mm) y regresión de la temperatura mínima (T2M_MIN) del día siguiente. El modelo utiliza variables meteorológicas, rezagos temporales, acumulados, medias móviles y características estacionales. Su rendimiento se evalúa mediante validación temporal walk-forward, comparaciones contra baselines climatológicos y métricas específicas para clasificación y regresión. Además, se analiza su comportamiento mediante SHAP y LIME para identificar las variables que influyen en las predicciones y evaluar la consistencia de sus explicaciones. XGBoost se conserva como modelo del piloto porque mantiene habilidad predictiva en ambos objetivos a un horizonte de un día y supera consistentemente a las alternativas de Deep Learning evaluadas.",
+    "how_it_is_used": "El modelo utiliza variables meteorológicas, rezagos temporales, acumulados, medias móviles y características estacionales. Se conserva como modelo del piloto porque mantiene habilidad predictiva en ambos objetivos a un horizonte de un día y supera consistentemente a las alternativas de Deep Learning evaluadas.",
     "key_takeaways": [
       "Combina múltiples árboles de decisión mediante Gradient Boosting para capturar relaciones no lineales e interacciones entre variables meteorológicas.",
       "Maneja valores faltantes (NaN) de forma nativa y aprovecha variables derivadas como rezagos, medias móviles, acumulados y características estacionales.",
-      "Resuelve dos tareas: clasificación de ocurrencia de lluvia (≥ 1 mm) y regresión de temperatura mínima (T2M_MIN), ambas con horizonte de un día.",
-      "Utiliza validación temporal walk-forward con folds anuales de 2023 a 2026 para evaluar su capacidad de generalización sin mezclar información futura.",
-      "Compara sus predicciones con baselines climatológicos mediante Brier Skill Score (BSS), ROC AUC, MAE, RMSE y Skill, según el objetivo.",
-      "Incorpora SHAP y LIME para explicar la importancia global de las variables y las contribuciones individuales a cada predicción.",
-      "La evaluación de Deep Learning indica que los modelos LSTM no superan consistentemente a XGBoost, por lo que se conserva Gradient Boosting como solución del piloto."
+      "Resuelve dos tareas: clasificación de ocurrencia de lluvia (≥ 1 mm) y regresión de temperatura mínima (T2M_MIN), ambas con horizonte de un día."
     ]
   },
 
+
   {
     "slug": "walk-forward",
-    "title": "Validación walk-forward",
-    "summary": "La validación walk-forward entrena el modelo solo con datos del pasado y lo prueba con datos futuros, avanzando la ventana año por año.",
-    "how_it_is_used": "Usamos folds walk-forward de 2023 a 2026 para estimar qué tan bien funcionará cada modelo en días futuros. Refleja la operación real, donde el modelo nunca puede ver el futuro. También se usa para decidir cuántos componentes del PCA conservar, ajustando todo con los años anteriores de cada fold.",
+    "title": "Walk-forward. Validación temporal con ventana expansiva",
+    "summary": "Estrategia de validación para series temporales que reproduce escenarios reales de predicción: los modelos se entrenan exclusivamente con información histórica y se evalúan en periodos futuros, avanzando cronológicamente mediante folds anuales.",
+    "how_it_is_used": "En cada fold, el entrenamiento incorpora los años anteriores y el siguiente año se reserva para testing. Los targets se construyen mediante desplazamientos temporales independientes por municipio. El rendimiento se compara contra baselines de persistencia y climatología municipal mediante métricas específicas de clasificación y regresión.",
     "key_takeaways": [
-      "Respeta el orden temporal de los datos.",
-      "Compara el modelo contra referencias climatológicas.",
-      "Un skill mayor que 0 significa que el modelo supera a la referencia.",
-      "Evita fugas de información del futuro hacia el entrenamiento."
+      "Evalúa cuatro folds anuales de 2023 a 2026; el último corresponde a un periodo parcial.",
+      "Aplica purga temporal para excluir observaciones de entrenamiento cuyo target invade el periodo de prueba.",
+      "Audita las features y los targets para detectar fugas de información, incluyendo pruebas de perturbación de datos futuros."
     ]
   },
   {

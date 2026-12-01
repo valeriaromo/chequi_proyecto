@@ -1,26 +1,891 @@
+
 {% extends "base.html" %}
+
 {% block title %}Walk-forward. ChequiProyecto{% endblock %}
 
 {% block content %}
+
+{# ============================================================
+   HEADER
+   ============================================================ #}
+
 <section class="page-head">
-  <h1>{{ block.title }}</h1>
-  <p class="muted">{{ block.summary }}</p>
+  <h1>Walk-forward Validation</h1>
+  <p class="muted">
+    Validación temporal con ventana expansiva para evaluar la capacidad
+    de generalización de los modelos ambientales sin utilizar información
+    del futuro. El protocolo reproduce el escenario real de predicción:
+    entrenar con el pasado y predecir el siguiente periodo.
+  </p>
 </section>
 
+
+{# ============================================================
+   1. WHAT IS WALK-FORWARD?
+   ============================================================ #}
+
 <section>
-  <h2>How we use it</h2>
-  <p>{{ block.how_it_is_used }}</p>
+  <h2>¿Qué es Walk-forward Validation?</h2>
+
+  <p>
+    Walk-forward es una estrategia de validación diseñada para datos
+    ordenados temporalmente. En lugar de dividir aleatoriamente las
+    observaciones entre entrenamiento y prueba, utiliza periodos
+    cronológicos sucesivos.
+  </p>
+
+  <p>
+    En cada iteración, el modelo aprende exclusivamente de los años
+    anteriores y predice un año posterior que no ha visto durante
+    el entrenamiento.
+  </p>
+
+  <p>
+    ChequiProyecto utiliza una estrategia de
+    <strong>expanding window (ventana expansiva)</strong>:
+    el conjunto de entrenamiento crece con cada fold, mientras
+    el periodo de prueba avanza en el tiempo.
+  </p>
+
+  <div style="background:#f4f1ea;
+              border-left:4px solid rgb(23,93,62);
+              padding:1.25rem;
+              margin:1.5rem 0;
+              border-radius:5px;">
+    <strong>Principio fundamental</strong>
+    <p style="margin:.5rem 0 0;">
+      El modelo nunca debe utilizar información que todavía no
+      estaría disponible en el momento de realizar una predicción.
+    </p>
+  </div>
+</section>
+
+
+{# ============================================================
+   2. WHY TEMPORAL VALIDATION?
+   ============================================================ #}
+
+<section>
+  <h2>¿Por qué no utilizar una división aleatoria?</h2>
+
+  <p>
+    Los datos meteorológicos presentan dependencia temporal:
+    las condiciones de un día están relacionadas con las de los
+    días anteriores. Una división aleatoria puede colocar
+    observaciones temporalmente cercanas tanto en entrenamiento
+    como en prueba.
+  </p>
+
+  <p>
+    Esto puede provocar una evaluación demasiado optimista,
+    porque el modelo termina aprendiendo patrones que están
+    estrechamente relacionados con los datos que posteriormente
+    debe predecir.
+  </p>
+
+  <h3>Comparación de estrategias</h3>
+
+  <div style="display:grid;
+              grid-template-columns:repeat(auto-fit,minmax(220px,1fr));
+              gap:1rem;
+              margin:1.5rem 0;">
+
+    <div style="border:1px solid #c66;
+                border-radius:8px;
+                padding:1rem;
+                background:#f4f1ea;">
+      <strong>Random Split</strong>
+      <p>
+        Mezcla observaciones de diferentes fechas entre
+        entrenamiento y prueba.
+      </p>
+      <span class="muted">
+        No reproduce correctamente la predicción futura.
+      </span>
+    </div>
+
+    <div style="border:1px solid rgb(23,93,62);
+                border-radius:8px;
+                padding:1rem;
+                background:#f4f1ea;">
+      <strong>Walk-forward</strong>
+      <p>
+        Respeta el orden cronológico y utiliza únicamente
+        información anterior al periodo evaluado.
+      </p>
+      <span class="muted">
+        Reproduce el escenario de predicción temporal.
+      </span>
+    </div>
+
+  </div>
+</section>
+
+
+{# ============================================================
+   3. DATASET AND TARGETS
+   ============================================================ #}
+
+<section>
+  <h2>Construcción de los datos temporales</h2>
+
+  <p>
+    El protocolo trabaja sobre la tabla maestra diaria,
+    organizada por municipio y fecha.
+  </p>
+
+  <div style="display:grid;
+              grid-template-columns:repeat(auto-fit,minmax(150px,1fr));
+              gap:1rem;
+              margin:1.5rem 0;">
+
+    <div style="background:#f4f1ea;padding:1.2rem;border-radius:8px;text-align:center;">
+      <strong style="font-size:1.8rem;color:rgb(23,93,62);">11</strong>
+      <div>Municipios</div>
+    </div>
+
+    <div style="background:#f4f1ea;padding:1.2rem;border-radius:8px;text-align:center;">
+      <strong style="font-size:1.8rem;color:rgb(23,93,62);">2,404</strong>
+      <div>Días por municipio</div>
+    </div>
+
+    <div style="background:#f4f1ea;padding:1.2rem;border-radius:8px;text-align:center;">
+      <strong style="font-size:1.8rem;color:rgb(23,93,62);">26,444</strong>
+      <div>Filas del master</div>
+    </div>
+
+    <div style="background:#f4f1ea;padding:1.2rem;border-radius:8px;text-align:center;">
+      <strong style="font-size:1.8rem;color:rgb(23,93,62);">h = 1</strong>
+      <div>Horizonte del piloto</div>
+    </div>
+
+  </div>
+
+  <h3>Construcción de targets</h3>
+
+  <p>
+    Los objetivos no se almacenan directamente en el master.
+    Se construyen dinámicamente según el horizonte de predicción,
+    utilizando un desplazamiento temporal independiente para
+    cada municipio.
+  </p>
+
+  <div style="background:#f4f1ea;
+              padding:1.25rem;
+              border-radius:8px;
+              margin:1rem 0;">
+    <strong>Implementación conceptual</strong>
+    <pre style="overflow-x:auto;"><code>df.groupby("municipio")[variable].shift(-h)</code></pre>
+    <p>
+      De esta forma, una observación del municipio A nunca
+      recibe como target una observación perteneciente
+      al municipio B.
+    </p>
+  </div>
+
+  <h3>Objetivos evaluados</h3>
+
+  <div style="overflow-x:auto;">
+    <table style="width:100%;border-collapse:collapse;">
+      <thead>
+        <tr style="border-bottom:2px solid rgb(23,93,62);text-align:left;">
+          <th style="padding:.8rem;">Target</th>
+          <th style="padding:.8rem;">Tipo</th>
+          <th style="padding:.8rem;">Horizonte</th>
+          <th style="padding:.8rem;">Predicción</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td style="padding:.8rem;">rain_occ</td>
+          <td>Clasificación</td>
+          <td>1 día</td>
+          <td>Probabilidad de lluvia ≥ 1 mm</td>
+        </tr>
+        <tr>
+          <td style="padding:.8rem;">T2M_MIN</td>
+          <td>Regresión</td>
+          <td>1 día</td>
+          <td>Temperatura mínima (°C)</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+
+{# ============================================================
+   4. EXPANDING WINDOW
+   ============================================================ #}
+
+<section>
+  <h2>Expanding Window: estructura de los folds</h2>
+
+  <p>
+    La evaluación principal utiliza cuatro folds anuales.
+    En cada iteración se incorpora el historial disponible
+    hasta el año anterior y se reserva el siguiente año
+    completo como conjunto de prueba.
+  </p>
+
+  <div style="display:flex;flex-direction:column;gap:1.2rem;margin:1.5rem 0;">
+
+    {% set folds = [
+      {
+        "year":2023,
+        "train":"Historial anterior a 2023",
+        "test":"2023",
+        "description":"Primer periodo de evaluación."
+      },
+      {
+        "year":2024,
+        "train":"Historial anterior a 2024",
+        "test":"2024",
+        "description":"Se incorpora 2023 al historial de entrenamiento."
+      },
+      {
+        "year":2025,
+        "train":"Historial anterior a 2025",
+        "test":"2025",
+        "description":"Se incorporan los años anteriores al nuevo fold."
+      },
+      {
+        "year":2026,
+        "train":"Historial anterior a 2026",
+        "test":"2026",
+        "description":"Último periodo; su evaluación es parcial."
+      }
+    ] %}
+
+    {% for fold in folds %}
+    <div style="background:#f4f1ea;
+                border:1px solid rgba(23,93,62,.35);
+                border-radius:8px;
+                padding:1rem;">
+
+      <div style="display:flex;
+                  justify-content:space-between;
+                  align-items:center;
+                  gap:1rem;
+                  margin-bottom:.8rem;">
+        <strong>Fold {{ loop.index }} — {{ fold.year }}</strong>
+        <span style="color:rgb(23,93,62);font-weight:bold;">TEST</span>
+      </div>
+
+      <div style="margin-bottom:.5rem;">
+        <small>TRAIN</small>
+        <div style="background:rgb(23,93,62);
+                    color:white;
+                    border-radius:4px;
+                    padding:.65rem;">
+          {{ fold.train }}
+        </div>
+      </div>
+
+      <div>
+        <small>TEST</small>
+        <div style="background:#d6a34a;
+                    color:#292929;
+                    border-radius:4px;
+                    padding:.65rem;">
+          {{ fold.test }}
+        </div>
+      </div>
+
+      <p class="muted" style="margin:.7rem 0 0;">
+        {{ fold.description }}
+      </p>
+
+    </div>
+    {% endfor %}
+
+  </div>
+
+  <p>
+    El esquema permite observar si el modelo conserva su
+    capacidad predictiva cuando cambia el periodo climático,
+    en lugar de evaluar únicamente su rendimiento en una
+    partición particular.
+  </p>
+</section>
+
+
+{# ============================================================
+   5. LEAKAGE PREVENTION
+   ============================================================ #}
+
+<section>
+  <h2>Prevención de Data Leakage</h2>
+
+  <p>
+    La prevención de fuga temporal es una parte esencial
+    del protocolo. No basta con separar los años: también
+    es necesario comprobar que las variables y los targets
+    no incorporen información futura.
+  </p>
+
+  <h3>1. Auditoría de features</h3>
+
+  <p>
+    <code>rain_leakage.py</code> reconstruye las variables
+    derivadas utilizando la función de construcción del master
+    y compara sus resultados con las características almacenadas.
+  </p>
+
   <ul>
-    {% for k in block.key_takeaways %}<li>{{ k }}</li>{% endfor %}
+    <li>53 features dinámicas auditadas.</li>
+    <li>12 cortes temporales aleatorios.</li>
+    <li>Reconstrucción consistente con las variables del master.</li>
+    <li>Las perturbaciones en fechas futuras no modifican las features pasadas.</li>
+  </ul>
+
+  <h3>2. Auditoría de targets</h3>
+
+  <p>
+    El módulo <code>audit_targets.py</code> verifica que los
+    targets estén correctamente alineados con las fechas futuras
+    y que no existan cruces entre municipios.
+  </p>
+
+  <ul>
+    <li>Grid diario sin huecos.</li>
+    <li>Comparación del shift temporal contra una reconstrucción independiente mediante fechas.</li>
+    <li>Ausencia de contaminación entre municipios.</li>
+    <li>Ausencia de features que reproduzcan directamente el target o información futura.</li>
+  </ul>
+
+  <h3>3. Purga temporal</h3>
+
+  <p>
+    Cuando un target se construye con un horizonte de h días,
+    las últimas observaciones de entrenamiento pueden tener
+    un objetivo que cae dentro del periodo de prueba.
+  </p>
+
+  <p>
+    Por eso se aplica una máscara de entrenamiento
+    (<code>train_mask</code>) que elimina las filas cuyo target
+    cruza el límite temporal entre los conjuntos.
+  </p>
+
+  <div style="background:#f4f1ea;
+              border-left:4px solid rgb(23,93,62);
+              padding:1rem;
+              border-radius:5px;">
+    <strong>Resultado de auditoría</strong>
+    <p style="margin:.5rem 0 0;">
+      La auditoría de targets registra cinco comprobaciones
+      en PASS. El solapamiento potencial de 11 filas por fold
+      se excluye del entrenamiento mediante la máscara temporal.
+    </p>
+  </div>
+</section>
+
+
+{# ============================================================
+   6. BASELINES
+   ============================================================ #}
+
+<section>
+  <h2>Baselines: ¿contra qué se compara el modelo?</h2>
+
+  <p>
+    Un modelo no debe considerarse útil únicamente porque
+    produce predicciones aparentemente precisas. Debe demostrar
+    que aporta información adicional frente a métodos de
+    referencia sencillos.
+  </p>
+
+  <h3>Persistencia</h3>
+
+  <p>
+    Asume que el valor del siguiente día será igual al valor
+    observado en el día actual.
+  </p>
+
+  <div style="background:#f4f1ea;padding:1rem;border-radius:6px;">
+    <code>Predicción(t+1) = Valor(t)</code>
+  </div>
+
+  <p>
+    Es especialmente útil para evaluar la predicción de
+    temperatura mínima, ya que las condiciones térmicas
+    presentan persistencia entre días consecutivos.
+  </p>
+
+  <h3>Climatología municipal</h3>
+
+  <p>
+    Utiliza la frecuencia histórica de lluvia o los patrones
+    climatológicos asociados a cada municipio y día del año.
+    En las evaluaciones de Fase 2 se utiliza una climatología
+    suavizada mediante una ventana circular de 15 días.
+  </p>
+
+  <p>
+    La climatología debe calcularse utilizando únicamente
+    los años disponibles en entrenamiento.
+  </p>
+
+  <h3>Comparación de referencias</h3>
+
+  <table style="width:100%;border-collapse:collapse;">
+    <thead>
+      <tr style="border-bottom:2px solid rgb(23,93,62);text-align:left;">
+        <th style="padding:.8rem;">Baseline</th>
+        <th style="padding:.8rem;">Aplicación</th>
+        <th style="padding:.8rem;">Propósito</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td style="padding:.8rem;">Persistencia</td>
+        <td>Temperatura</td>
+        <td>Medir mejora respecto al valor actual.</td>
+      </tr>
+      <tr>
+        <td style="padding:.8rem;">Climatología</td>
+        <td>Lluvia y temperatura</td>
+        <td>Medir habilidad respecto al patrón estacional.</td>
+      </tr>
+      <tr>
+        <td style="padding:.8rem;">Climatología suavizada</td>
+        <td>Fase 2</td>
+        <td>Reducir ruido de las frecuencias diarias.</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <p>
+    Es importante no comparar directamente resultados obtenidos
+    contra baselines diferentes. Una mejora del MAE respecto
+    a persistencia no equivale al skill obtenido frente a
+    una climatología suavizada.
+  </p>
+</section>
+
+
+{# ============================================================
+   7. METRICS
+   ============================================================ #}
+
+<section>
+  <h2>Métricas por fold</h2>
+
+  <p>
+    Cada fold produce métricas independientes para identificar
+    si el modelo funciona de manera consistente en diferentes
+    periodos temporales.
+  </p>
+
+  <h3>Clasificación de lluvia</h3>
+
+  <ul>
+    <li><strong>ROC AUC:</strong> capacidad de discriminación.</li>
+    <li><strong>BSS:</strong> mejora probabilística frente a la climatología.</li>
+    <li><strong>Precision:</strong> proporción de alertas positivas correctas.</li>
+    <li><strong>Recall:</strong> proporción de eventos de lluvia detectados.</li>
+    <li><strong>F1:</strong> equilibrio entre precision y recall.</li>
+    <li><strong>ECE:</strong> calidad de calibración de las probabilidades.</li>
+  </ul>
+
+  <h3>Regresión de temperatura</h3>
+
+  <ul>
+    <li><strong>MAE:</strong> error absoluto medio en °C.</li>
+    <li><strong>RMSE:</strong> penalización de errores grandes.</li>
+    <li><strong>R²:</strong> variabilidad explicada.</li>
+    <li><strong>Skill:</strong> mejora respecto al baseline seleccionado.</li>
+  </ul>
+
+  <div style="background:#f4f1ea;
+              padding:1.25rem;
+              border-radius:8px;
+              margin:1rem 0;">
+    <strong>Regla de selección para regresión</strong>
+    <p style="text-align:center;font-size:1.1rem;">
+      Skill = 1 − MAE(modelo) / MAE(baseline)
+    </p>
+    <p style="margin-bottom:0;">
+      Un valor positivo indica que el modelo presenta menor
+      error que la referencia.
+    </p>
+  </div>
+</section>
+
+
+{# ============================================================
+   8. REAL RESULTS
+   ============================================================ #}
+
+<section>
+  <h2>Resultados del Walk-forward</h2>
+
+  <p>
+    El benchmark de validación de Deep Learning permite observar
+    el comportamiento anual de los modelos XGBoost congelados.
+    Estos resultados se presentan como referencia de estabilidad
+    temporal para los dos objetivos del piloto.
+  </p>
+
+  <h3>Ocurrencia de lluvia — BSS</h3>
+
+  <table style="width:100%;border-collapse:collapse;">
+    <thead>
+      <tr style="border-bottom:2px solid rgb(23,93,62);text-align:left;">
+        <th style="padding:.7rem;">Fold</th>
+        <th style="padding:.7rem;">Año</th>
+        <th style="padding:.7rem;">XGBoost</th>
+        <th style="padding:.7rem;">LSTM multitask</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for row in [
+        (1,2023,"0.291","0.208"),
+        (2,2024,"0.159","0.155"),
+        (3,2025,"0.245","0.257"),
+        (4,2026,"0.248","0.213")
+      ] %}
+      <tr style="border-bottom:1px solid #ddd;">
+        <td style="padding:.7rem;">{{ row[0] }}</td>
+        <td style="padding:.7rem;">{{ row[1] }}</td>
+        <td style="padding:.7rem;font-weight:bold;color:rgb(23,93,62);">{{ row[2] }}</td>
+        <td style="padding:.7rem;">{{ row[3] }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  <p>
+    El clasificador XGBoost presenta BSS positivo en los cuatro
+    años. El fold de 2024 muestra una reducción de habilidad,
+    pero el resultado continúa siendo positivo.
+  </p>
+
+  <h3>Temperatura mínima — Skill</h3>
+
+  <table style="width:100%;border-collapse:collapse;">
+    <thead>
+      <tr style="border-bottom:2px solid rgb(23,93,62);text-align:left;">
+        <th style="padding:.7rem;">Fold</th>
+        <th style="padding:.7rem;">Año</th>
+        <th style="padding:.7rem;">XGBoost</th>
+        <th style="padding:.7rem;">LSTM multitask</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for row in [
+        (1,2023,"0.184","0.122"),
+        (2,2024,"0.114","0.071"),
+        (3,2025,"0.181","0.189"),
+        (4,2026,"0.281","0.276")
+      ] %}
+      <tr style="border-bottom:1px solid #ddd;">
+        <td style="padding:.7rem;">{{ row[0] }}</td>
+        <td style="padding:.7rem;">{{ row[1] }}</td>
+        <td style="padding:.7rem;font-weight:bold;color:rgb(23,93,62);">{{ row[2] }}</td>
+        <td style="padding:.7rem;">{{ row[3] }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  <p>
+    XGBoost mantiene skill positivo en todos los folds,
+    aunque la magnitud de la mejora cambia según el año.
+  </p>
+
+  <p class="muted">
+    Fuente: benchmark de dl_validation, comparación con los
+    modelos XGBoost congelados. Los resultados no deben
+    confundirse con las métricas del test individual de exp_ai.
+  </p>
+
+</section>
+
+
+{# ============================================================
+   9. STABILITY AND INTERPRETATION
+   ============================================================ #}
+
+<section>
+  <h2>Estabilidad y generalización temporal</h2>
+
+  <p>
+    La evaluación por fold permite detectar situaciones en
+    las que un modelo obtiene buenos resultados globales,
+    pero presenta dificultades en determinados años.
+  </p>
+
+  <h3>¿Qué se analiza?</h3>
+
+  <ul>
+    <li>
+      <strong>Consistencia:</strong> si el modelo conserva
+      habilidad positiva en todos los años.
+    </li>
+    <li>
+      <strong>Variabilidad:</strong> diferencias de rendimiento
+      entre periodos de prueba.
+    </li>
+    <li>
+      <strong>Peor fold:</strong> el periodo donde el modelo
+      presenta su rendimiento más débil.
+    </li>
+    <li>
+      <strong>Generalización:</strong> si las relaciones
+      aprendidas se mantienen ante nuevas condiciones temporales.
+    </li>
+  </ul>
+
+  <h3>Interpretación de los resultados</h3>
+
+  <p>
+    Los resultados de XGBoost muestran que la habilidad
+    predictiva no es constante entre años. En particular,
+    2024 presenta resultados más débiles en ambos objetivos.
+  </p>
+
+  <p>
+    El año 2026 debe interpretarse con precaución porque
+    es un periodo parcial y tiene menos observaciones de test.
+    Además, los cuatro folds no son suficientes para
+    construir intervalos de confianza robustos sobre
+    la generalización a largo plazo.
+  </p>
+</section>
+
+
+{# ============================================================
+   10. OTHER EXPERIMENTAL PIPELINES
+   ============================================================ #}
+
+<section>
+  <h2>Walk-forward en otras líneas experimentales</h2>
+
+  <p>
+    El repositorio utiliza el mismo principio temporal en
+    diferentes experimentos, pero no todos los pipelines
+    tienen exactamente el mismo objetivo ni procesamiento.
+  </p>
+
+  <h3>Comparación de seis modelos sklearn</h3>
+
+  <p>
+    <code>src/pipeline/models/</code> ejecuta un benchmark
+    independiente con seis algoritmos de scikit-learn.
+    Mantiene los cuatro folds anuales, pero incorpora
+    un pipeline de preprocesamiento propio:
+  </p>
+
+  <div style="background:#f4f1ea;
+              padding:1rem;
+              border-radius:8px;">
+    <strong>Pipeline por fold</strong>
+    <p style="text-align:center;margin:.8rem 0;">
+      SimpleImputer (mediana)
+      <br>↓<br>
+      StandardScaler
+      <br>↓<br>
+      Modelo
+    </p>
+    <p class="muted" style="margin:0;">
+      Cada transformación se ajusta exclusivamente con
+      las filas de entrenamiento.
+    </p>
+  </div>
+
+  <p>
+    Los parámetros de estos seis modelos permanecen fijos
+    para evitar seleccionar hiperparámetros utilizando
+    los años de prueba.
+  </p>
+
+  <h3>Deep Learning</h3>
+
+  <p>
+    <code>src/pipeline/dl_validation/</code> utiliza cinco
+    semillas, cuatro folds y tres configuraciones
+    (rain_only, t2m_only y multitask).
+  </p>
+
+  <p>
+    Además, verifica la integridad de los targets, utiliza
+    un año anterior como validación y aplica un gate que
+    exige una mejora suficientemente grande y consistente
+    frente a XGBoost para recomendar el LSTM.
+  </p>
+
+  <p>
+    El resultado final fue
+    <strong>MACHINE LEARNING SUFFICIENT</strong> para ambos
+    objetivos: el LSTM no consiguió superar de forma
+    consistente a XGBoost.
+  </p>
+</section>
+
+
+{# ============================================================
+   11. OPERATIONAL MONITORING
+   ============================================================ #}
+
+<section>
+  <h2>Monitoreo posterior a la validación</h2>
+
+  <p>
+    La validación histórica permite comprobar el rendimiento
+    antes de utilizar un modelo. Sin embargo, las condiciones
+    de los datos pueden cambiar después de congelar el modelo.
+  </p>
+
+  <p>
+    Para abordar este problema, el proyecto incorpora
+    <code>monitor_rain.py</code>, correspondiente a la Fase 3.
+  </p>
+
+  <h3>¿Qué monitorea?</h3>
+
+  <ul>
+    <li>
+      Los dos modelos congelados del piloto.
+    </li>
+    <li>
+      El skill móvil de 90 días frente al baseline congelado.
+    </li>
+    <li>
+      El porcentaje de valores NaN en las variables base.
+    </li>
+    <li>
+      La persistencia de resultados negativos en ventanas
+      temporales consecutivas.
+    </li>
+  </ul>
+
+  <h3>Estados de monitoreo</h3>
+
+  <div style="display:grid;
+              grid-template-columns:repeat(auto-fit,minmax(180px,1fr));
+              gap:1rem;
+              margin:1rem 0;">
+
+    <div style="padding:1rem;background:#f4f1ea;border-left:4px solid #c66;border-radius:5px;">
+      <strong>RETIRAR</strong>
+      <p>
+        El skill es negativo tanto actualmente como
+        90 días antes.
+      </p>
+    </div>
+
+    <div style="padding:1rem;background:#f4f1ea;border-left:4px solid #d6a34a;border-radius:5px;">
+      <strong>ALERTA</strong>
+      <p>
+        El skill es negativo en la ventana actual,
+        pero no en la anterior.
+      </p>
+    </div>
+
+  </div>
+
+  <p>
+    El monitoreo complementa el walk-forward: el primero
+    vigila modelos congelados en el tiempo, mientras que
+    el segundo evalúa retrospectivamente su capacidad
+    de generalización.
+  </p>
+</section>
+
+
+{# ============================================================
+   12. LIMITATIONS
+   ============================================================ #}
+
+<section>
+  <h2>Limitaciones del protocolo</h2>
+
+  <ul>
+    <li>
+      <strong>Cuatro folds:</strong> el número de periodos
+      evaluados es reducido para establecer conclusiones
+      estadísticas definitivas.
+    </li>
+    <li>
+      <strong>2026 parcial:</strong> el último fold no
+      representa un año completo.
+    </li>
+    <li>
+      <strong>Dependencia espacial:</strong> los 11 municipios
+      comparten sistemas meteorológicos y sus observaciones
+      no son completamente independientes.
+    </li>
+    <li>
+      <strong>Revisiones históricas:</strong> NASA POWER,
+      CHIRPS y MAIAC pueden actualizar datos de periodos
+      anteriores.
+    </li>
+    <li>
+      <strong>Alcance espacial:</strong> los resultados
+      representan municipios, no colonias o ubicaciones
+      individuales.
+    </li>
+    <li>
+      <strong>Generalización:</strong> el rendimiento
+      observado no garantiza que los mismos niveles de
+      habilidad se mantengan en años futuros.
+    </li>
   </ul>
 </section>
 
+
+{# ============================================================
+   13. CONCLUSION
+   ============================================================ #}
+
 <section>
-  <h2>Illustrative folds (placeholder)</h2>
-  <div class="folds">
-    {% for year in [2023, 2024, 2025, 2026] %}
-      <div class="fold"><strong>{{ year }}</strong><span>train ≤ 31/12/{{ year - 1 }}</span></div>
-    {% endfor %}
+  <h2>Conclusión</h2>
+
+  <p>
+    La validación walk-forward permite evaluar los modelos
+    de ChequiProyecto bajo una condición más cercana a su
+    utilización real: aprender del historial disponible
+    y predecir periodos futuros.
+  </p>
+
+  <p>
+    La combinación de ventanas expansivas, auditorías
+    temporales, purga de targets y baselines de referencia
+    proporciona una evaluación más rigurosa que una
+    partición aleatoria convencional.
+  </p>
+
+  <p>
+    Los resultados muestran que XGBoost mantiene habilidad
+    positiva en los cuatro folds para la ocurrencia de lluvia
+    y la temperatura mínima. Sin embargo, esa habilidad
+    depende del objetivo y del horizonte, por lo que el
+    alcance del piloto permanece restringido a predicciones
+    municipales de un día.
+  </p>
+
+  <div style="background:#f4f1ea;
+              border:1px solid rgb(23,93,62);
+              border-radius:8px;
+              padding:1.25rem;
+              margin:1.5rem 0;">
+
+    <strong>Protocolo de validación del proyecto</strong>
+
+    <ul style="margin-bottom:0;">
+      <li>Expanding window: 2023–2026.</li>
+      <li>Entrenamiento cronológico por año.</li>
+      <li>Targets independientes por municipio.</li>
+      <li>Auditoría de features y targets.</li>
+      <li>Purga de observaciones con solapamiento temporal.</li>
+      <li>Comparación contra baselines.</li>
+      <li>Evaluación de estabilidad por fold.</li>
+      <li>Monitoreo posterior de modelos congelados.</li>
+    </ul>
+
   </div>
 </section>
+
 {% endblock %}
