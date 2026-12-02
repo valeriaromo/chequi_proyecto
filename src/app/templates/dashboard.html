@@ -19,14 +19,12 @@
       margin: 2rem 0;
       gap: 2.5rem;
     }
-
     .welcome-banner-image {
       flex: 0 0 270px;
       display: flex;
       justify-content: center;
       align-items: center;
     }
-
     .welcome-banner-image img {
       display: block;
       width: 100%;
@@ -34,13 +32,7 @@
       height: auto;
       object-fit: contain;
     }
-
-    .welcome-banner-content {
-      flex: 1;
-      min-width: 0;
-      text-align: left;
-    }
-
+    .welcome-banner-content { flex: 1; min-width: 0; text-align: left; }
     .welcome-banner-content h2 {
       font-size: 2.5rem;
       font-weight: 700;
@@ -51,7 +43,6 @@
       font-family: Georgia, serif;
       text-align: left;
     }
-
     .welcome-banner-content p {
       font-size: 1rem;
       color: #555;
@@ -60,19 +51,41 @@
       text-align: left;
     }
 
-    /* --- SOLUCIÓN PARA QUE SE VEAN TODAS LAS TARJETAS --- */
+    /* --- TARJETAS --- */
     .cards {
-      display: grid !important; /* Forzamos grid */
-      grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)) !important; /* Se adapta al ancho */
+      display: grid !important;
+      grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)) !important;
       gap: 1.5rem;
       width: 100%;
       margin-bottom: 2rem;
     }
+    .card { width: 100%; box-sizing: border-box; }
 
-    .card {
-      width: 100%;
-      box-sizing: border-box;
+    /* --- SELECTOR DE FECHA --- */
+    .date-nav {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      margin: 0.5rem 0 1rem;
     }
+    .date-nav a {
+      text-decoration: none;
+      font-size: 1.25rem;
+      padding: 0.25rem 0.75rem;
+      border: 2px solid #1e6a35;
+      border-radius: 8px;
+      color: #1e6a35;
+    }
+    .date-nav a.disabled { opacity: 0.3; pointer-events: none; }
+    .date-nav input[type="date"] {
+      padding: 0.35rem 0.5rem;
+      border: 2px solid #1e6a35;
+      border-radius: 8px;
+      font-size: 1rem;
+    }
+    .badge-train { background: #f0c36d; color: #4a3500; }
+    .badge-ok { background: #cfe8d5; color: #1e6a35; }
+    .sim-error { color: #a12626; font-weight: 600; }
 
     /* --- RESPONSIVE --- */
     @media (max-width: 768px) {
@@ -82,25 +95,10 @@
         gap: 1.5rem;
         align-items: center;
       }
-
-      .welcome-banner-image {
-        flex: 0 0 auto;
-        width: 150px;
-      }
-
-      .welcome-banner-content {
-        width: 100%;
-        text-align: left;
-      }
-
-      .welcome-banner-content h2 {
-        font-size: 2rem;
-      }
-      
-      /* En móvil forzamos 1 columna */
-      .cards {
-        grid-template-columns: 1fr !important;
-      }
+      .welcome-banner-image { flex: 0 0 auto; width: 150px; }
+      .welcome-banner-content { width: 100%; text-align: left; }
+      .welcome-banner-content h2 { font-size: 2rem; }
+      .cards { grid-template-columns: 1fr !important; }
     }
   </style>
 {% endblock %}
@@ -109,12 +107,8 @@
 
 <section class="welcome-banner">
   <div class="welcome-banner-image">
-    <img
-      src="{{ url_for('static', filename='img/logo-chequi-no-bg.svg') }}"
-      alt="Logo ChequiProyecto"
-    >
+    <img src="{{ url_for('static', filename='img/logo-chequi-no-bg.svg') }}" alt="Logo ChequiProyecto">
   </div>
-
   <div class="welcome-banner-content">
     <h2>ChequiProyecto</h2>
     <p>
@@ -125,9 +119,33 @@
 </section>
 
 <section class="page-head">
-  <h1>Daily snapshot</h1>
+  <h1>Simulated snapshot</h1>
+
+  <form method="get" class="date-nav">
+    {% if snapshot.prev_date %}
+      <a href="?date={{ snapshot.prev_date }}" title="Previous day">◀</a>
+    {% else %}
+      <a class="disabled">◀</a>
+    {% endif %}
+
+    <input type="date" name="date" value="{{ snapshot.base_date }}"
+           min="{{ snapshot.min_date }}" max="{{ snapshot.max_date }}"
+           onchange="this.form.submit()">
+
+    {% if snapshot.next_date %}
+      <a href="?date={{ snapshot.next_date }}" title="Next day">▶</a>
+    {% else %}
+      <a class="disabled">▶</a>
+    {% endif %}
+  </form>
+
   <p class="muted">
-    Generated at {{ snapshot.generated_at }} — placeholder data.
+    Simulated today: {{ snapshot.base_date }} → forecast for {{ snapshot.target_date }}.
+    Available range: {{ snapshot.min_date }} to {{ snapshot.max_date }}.
+    {% if snapshot.in_sample %}
+      <strong>This date falls in the training period (in-sample): results are optimistic.</strong>
+    {% endif %}
+    {% if snapshot.error %}<span class="sim-error">{{ snapshot.error }}</span>{% endif %}
   </p>
 </section>
 
@@ -140,12 +158,14 @@
     </header>
 
     <dl class="kv">
-      <dt>Date</dt><dd>{{ p.date }}</dd>
-      <dt>Min temp (pred.)</dt><dd>{{ p.t2m_min_pred }} °C</dd>
-      <dt>Min temp (baseline)</dt><dd>{{ p.t2m_min_baseline }} °C</dd>
+      <dt>Forecast date</dt><dd>{{ p.date }}</dd>
+      <dt>Min temp (pred.)</dt><dd>{{ p.t2m_min_pred if p.t2m_min_pred is not none else '—' }} °C</dd>
+      <dt>Min temp (baseline)</dt><dd>{{ p.t2m_min_baseline if p.t2m_min_baseline is not none else '—' }} °C</dd>
+      <dt>Min temp (observed)</dt><dd>{{ p.t2m_min_obs if p.t2m_min_obs is not none else '—' }} °C</dd>
       <dt>P(rain)</dt><dd>{{ '%.2f'|format(p.p_rain) }}</dd>
-      <dt>Skill T2M_MIN</dt><dd>{{ '%.2f'|format(p.skill_t2m_min) }}</dd>
-      <dt>Skill rain</dt><dd>{{ '%.2f'|format(p.skill_rain) }}</dd>
+      <dt>Rain (observed)</dt><dd>{{ ('Yes' if p.rain_obs else 'No') if p.rain_obs is not none else '—' }}</dd>
+      <dt>Skill T2M_MIN (walk-forward)</dt><dd>{{ '%.2f'|format(p.skill_t2m_min) }}</dd>
+      <dt>Skill rain (walk-forward)</dt><dd>{{ '%.2f'|format(p.skill_rain) }}</dd>
     </dl>
   </article>
   {% endfor %}
@@ -160,16 +180,17 @@
       p.municipio,
       p.date,
       p.t2m_min_pred,
-      p.p_rain,
-      p.skill_rain,
+      p.t2m_min_obs if p.t2m_min_obs is not none else '—',
+      '%.2f'|format(p.p_rain),
+      ('Yes' if p.rain_obs else 'No') if p.rain_obs is not none else '—',
       p.status
     ]) %}
   {% endfor %}
 
   {{ tabla(
-    headers=["Municipality", "Date", "T2M_MIN", "P(rain)", "Skill (rain)", "Status"],
+    headers=["Municipality", "Forecast date", "T2M_MIN pred.", "T2M_MIN obs.", "P(rain)", "Rain obs.", "Status"],
     rows=rows,
-    caption="Current snapshot (placeholder)"
+    caption="Simulated snapshot for " ~ snapshot.base_date
   ) }}
 </section>
 

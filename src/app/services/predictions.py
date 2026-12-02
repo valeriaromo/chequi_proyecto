@@ -4,11 +4,11 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
-# PLACEHOLDER: reads src/app/data/mock/predictions.json.
-# cuando el modelo de predicción esté listo : replace `_load_mock()` with a real adapter that:
-#  - loads `outputs_fase2/rain_eval.csv` and `scope_T2M_MIN.csv`
-#  - loads the frozen models referenced in `monitor_rain.py`
-#  - returns the same dictionary shape (see below).
+from ..predictor import snapshot as _live_snapshot
+
+
+def snapshot(fecha: str | None = None) -> dict:
+    return _live_snapshot(fecha)
 
 _MOCK_PATH = Path(__file__).resolve().parent.parent / "data" / "mock" / "predictions.json"
 
@@ -28,5 +28,3 @@ def predict(municipio: str) -> dict[str, Any]:
     return data.get(municipio, data["Aguascalientes"])
 
 
-def snapshot() -> dict[str, Any]:
-    return _load_mock()

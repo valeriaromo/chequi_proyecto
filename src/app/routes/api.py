@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 import json
@@ -28,9 +27,20 @@ def predictions():
     return jsonify(predictions_service.predict(municipio))
 
 
+@bp.get("/snapshot")
+def snapshot():
+    try:
+        return jsonify(predictions_service.snapshot(request.args.get("date")))
+    except ValueError as e:
+        return jsonify({"error": str(e)}), 400
+
+
 @bp.get("/alerts")
 def alerts():
-    return jsonify(alerts_service.current_alerts())
+    try:
+        return jsonify(alerts_service.current_alerts(request.args.get("date")))
+    except ValueError as e:
+        return jsonify({"error": str(e)}), 400
 
 
 @bp.get("/metrics")

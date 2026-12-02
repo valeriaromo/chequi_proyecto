@@ -17,3 +17,7 @@
     border-bottom: 3px solid #7cc271;
     padding-bottom: 5px;
 }
+.badge-sin_datos {
+    background-color: #e0e0e0;
+    color: #666666;
+}
