@@ -89,6 +89,16 @@ cd src/pipeline/models && python run_all.py --features base
 
 ```
 
+## Ejecución con Docker
+
+Se utiliza **Docker y Docker Compose** para encapsular su entorno de ejecución, gestionar dependencias y garantizar la reproducibilidad de sus procesos. Mediante una imagen construida a partir del `Dockerfile`, se integran Python, las bibliotecas necesarias y el código fuente del proyecto, evitando depender directamente de la configuración del entorno local. Docker Compose administra el servicio principal `app`, encargado de ejecutar la aplicación web desarrollada con Flask, mientras que los diferentes procesos de ingesta, limpieza, construcción de datos maestros, modelado y validación se ejecutan en contenedores independientes bajo demanda.
+
+La persistencia de información se gestiona mediante volúmenes que conectan directorios locales con el entorno del contenedor. El directorio `data` almacena los datos de entrada, procesamiento y tablas maestras, mientras que `outputs_fase2` conserva los resultados correspondientes a esa fase. Asimismo, las credenciales de Google Earth Engine se montan en modo de solo lectura para permitir el acceso a los servicios geoespaciales. Los resultados generados en otras carpetas, como los correspondientes a XGBoost, SHAP, LIME, segmentación y Deep Learning, se copian al entorno local una vez finalizada la ejecución cuando no están configurados como volúmenes persistentes.
+
+Los pipelines se ejecutan individualmente mediante `docker compose run --rm`, lo que permite utilizar el mismo entorno de ejecución para cada etapa sin mantener contenedores innecesarios. Este mecanismo se utiliza para realizar la ingesta de fuentes externas, la limpieza y transformación de datos, la construcción de `master_table.parquet`, el entrenamiento de modelos, la segmentación territorial y la validación de resultados. Por otro lado, la aplicación web se inicia mediante `docker compose up --build -d`, utilizando el archivo `run.py` como punto de entrada de Flask. El servicio escucha en el puerto 5000 y permite consultar los resultados desde el navegador a través de `http://localhost:5000`.
+
+De esta manera, Docker permite separar los procesos de adquisición y procesamiento de datos, experimentación con modelos de aprendizaje automático y visualización web, manteniendo un entorno consistente para su ejecución. Esta arquitectura facilita la reproducibilidad de los experimentos, la administración de dependencias y el despliegue de ChequiProyecto sin necesidad de configurar manualmente cada componente en el sistema anfitrión.
+
 ## Bases de datos e ingesta
 
 `inegi.py` (geometría + población + elevación + ríos), chirps.py (precipitación, zonal sobre polígono), nasa_power.py (meteorología, centroide real), openaq.py (PM2.5, point-in-polygon, solo Aguascalientes), maiac_aod.py (AOD 1 km, zonal sobre polígono, 11 municipios), cenapred.py (ciclones, estática).

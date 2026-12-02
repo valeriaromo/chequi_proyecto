@@ -1,0 +1,16 @@
+services:
+  app:
+    build: .
+    image: chequi-proyecto:latest
+    env_file: .env
+    environment:
+      GEE_PROJECT: ${GEE_PROJECT}
+      OPENAQ_API_KEY: ${OPENAQ_API_KEY}
+      INEGI_TOKEN: ${INEGI_TOKEN:-}
+    volumes:
+      - ./data:/app/data
+      - ./outputs_fase2:/app/outputs_fase2
+      - ${EE_CREDENTIALS_DIR}:/root/.config/earthengine:ro
+    ports:
+      - "5000:5000"
+    command: python -u run.py
