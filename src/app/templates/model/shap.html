@@ -5,86 +5,89 @@
 
 {% block content %}
 
-<!-- HEADER -->
+<!-- ENCABEZADO -->
 <section class="page-head">
     <h1>{{ block.title }}</h1>
     <p class="muted">{{ block.summary }}</p>
 </section>
 
 
-<!-- INTRODUCTION -->
+<!-- INTRODUCCIÓN -->
 <section>
-    <h2>What is SHAP?</h2>
+    <h2>¿Qué es SHAP?</h2>
 
     <p>
-        SHAP (SHapley Additive exPlanations) is an explainability method
-        based on Shapley values from cooperative game theory. It estimates
-        how much each feature contributes to a model prediction relative
-        to a reference prediction.
+        SHAP (SHapley Additive exPlanations) es un método de
+        interpretabilidad basado en los valores de Shapley de la
+        teoría de juegos cooperativos. Estima cuánto contribuye
+        cada característica a una predicción del modelo con
+        respecto a una predicción de referencia.
     </p>
 
     <p>
-        Unlike conventional feature importance, SHAP provides both a
-        global view of model behavior and local explanations for individual
-        predictions. This makes it possible to investigate which
-        environmental variables influence the prediction of rainfall
-        occurrence or minimum temperature.
+        A diferencia de los métodos convencionales de importancia
+        de características, SHAP proporciona tanto una perspectiva
+        global del comportamiento del modelo como explicaciones
+        locales de predicciones individuales. Esto permite investigar
+        qué variables ambientales influyen en las predicciones de
+        ocurrencia de lluvia o temperatura mínima.
     </p>
 
     <article class="card">
         <header>
-            <h3>How to interpret a SHAP explanation</h3>
+            <h3>¿Cómo interpretar una explicación SHAP?</h3>
         </header>
 
         <dl class="kv">
-            <dt>Positive SHAP value</dt>
-            <dd>Pushes the model output upward.</dd>
+            <dt>Valor SHAP positivo</dt>
+            <dd>Desplaza la salida del modelo hacia un valor mayor.</dd>
 
-            <dt>Negative SHAP value</dt>
-            <dd>Pushes the model output downward.</dd>
+            <dt>Valor SHAP negativo</dt>
+            <dd>Desplaza la salida del modelo hacia un valor menor.</dd>
 
-            <dt>Magnitude</dt>
-            <dd>Indicates contribution strength.</dd>
+            <dt>Magnitud</dt>
+            <dd>Indica la intensidad de la contribución.</dd>
 
-            <dt>Base value</dt>
-            <dd>Reference model output.</dd>
+            <dt>Valor base</dt>
+            <dd>Representa la salida de referencia del modelo.</dd>
         </dl>
     </article>
 </section>
 
 
-<!-- IMPLEMENTATION -->
+<!-- IMPLEMENTACIÓN -->
 <section>
-    <h2>How SHAP is used in ChequiProyecto</h2>
+    <h2>¿Cómo se utiliza SHAP en ChequiProyecto?</h2>
 
     <p>
-        The explainability pipeline is applied to the frozen XGBoost
-        models selected after the Deep Learning validation stage.
-        It focuses on two prediction tasks at a one-day horizon:
+        El pipeline de interpretabilidad se aplica a los modelos
+        XGBoost seleccionados después de la etapa de validación
+        de aprendizaje profundo. Se concentra en dos tareas de
+        predicción con un horizonte de un día:
     </p>
 
     <div class="cards">
 
         <article class="card">
             <header>
-                <h3>Rain occurrence</h3>
-                <span class="badge badge-ok">Classification</span>
+                <h3>Ocurrencia de lluvia</h3>
+                <span class="badge badge-ok">Clasificación</span>
             </header>
 
             <p>
-                Probability of precipitation equal to or greater than
-                1 mm on the following day.
+                Probabilidad de que la precipitación sea igual o
+                superior a 1 mm durante el día siguiente.
             </p>
         </article>
 
         <article class="card">
             <header>
-                <h3>Minimum temperature</h3>
-                <span class="badge badge-ok">Regression</span>
+                <h3>Temperatura mínima</h3>
+                <span class="badge badge-ok">Regresión</span>
             </header>
 
             <p>
-                Prediction of the next day's minimum temperature
+                Predicción de la temperatura mínima del día siguiente
                 (T2M_MIN).
             </p>
         </article>
@@ -92,217 +95,229 @@
     </div>
 
     <p>
-        The explainability experiment uses 2025 as its test year.
-        Models are trained using data from previous years, with a temporal
-        purge to prevent training targets from overlapping the test period.
-        The experiment uses 76 features.
+        El experimento de interpretabilidad utiliza 2025 como año
+        de prueba. Los modelos se entrenan con datos de años anteriores,
+        aplicando una separación temporal para evitar que los objetivos
+        de entrenamiento se superpongan con el periodo de evaluación.
+        El experimento utiliza 76 características.
     </p>
 
-    <p>The pipeline combines TreeSHAP, LIME and an assessment stage:</p>
+    <p>
+        El pipeline combina TreeSHAP, LIME y una etapa de evaluación:
+    </p>
 
     <ol>
-        <li><strong>Train:</strong> fits the XGBoost models using historical data.</li>
-        <li><strong>SHAP analysis:</strong> calculates global importance, temporal stability and local explanations.</li>
-        <li><strong>LIME analysis:</strong> independently explains the same selected prediction cases.</li>
-        <li><strong>Assessment:</strong> evaluates transparency, consistency, interpretability, trustworthiness and stakeholder readiness.</li>
-        <li><strong>Report:</strong> consolidates the results and limitations.</li>
+        <li><strong>Entrenamiento:</strong> ajusta los modelos XGBoost utilizando datos históricos.</li>
+        <li><strong>Análisis SHAP:</strong> calcula la importancia global, estabilidad temporal y explicaciones locales.</li>
+        <li><strong>Análisis LIME:</strong> explica de manera independiente las mismas predicciones seleccionadas.</li>
+        <li><strong>Evaluación:</strong> analiza transparencia, consistencia, interpretabilidad, confiabilidad y preparación para su uso por las partes interesadas.</li>
+        <li><strong>Reporte:</strong> consolida los resultados y sus limitaciones.</li>
     </ol>
 </section>
 
 
-<!-- GLOBAL IMPORTANCE -->
+<!-- IMPORTANCIA GLOBAL -->
 <section>
-    <h2>Global feature importance</h2>
+    <h2>Importancia global de las características</h2>
 
     <p>
-        Global SHAP importance summarizes the average magnitude of
-        feature contributions across the evaluated observations.
-        It helps identify which environmental variables have the
-        greatest influence on model predictions.
+        La importancia global SHAP resume la magnitud promedio
+        de las contribuciones de las características en las
+        observaciones evaluadas. Permite identificar qué variables
+        ambientales tienen mayor influencia en las predicciones
+        del modelo.
     </p>
 
     <p>
-        Select a prediction task to explore its SHAP results:
+        Selecciona una tarea de predicción para explorar sus resultados SHAP:
     </p>
 
     <div class="cards">
         <article class="card">
             <header>
-                <h3>Prediction target</h3>
+                <h3>Variable objetivo</h3>
             </header>
 
             <select id="shap-target">
-                <option value="t2m_min">Minimum temperature (T2M_MIN)</option>
-                <option value="rain_occ">Rain occurrence</option>
+                <option value="t2m_min">Temperatura mínima (T2M_MIN)</option>
+                <option value="rain_occ">Ocurrencia de lluvia</option>
             </select>
         </article>
 
         <article class="card">
             <header>
-                <h3>Explainability experiment</h3>
+                <h3>Experimento de interpretabilidad</h3>
             </header>
 
             <dl class="kv">
-                <dt>Test year</dt>
+                <dt>Año de prueba</dt>
                 <dd>2025</dd>
 
-                <dt>Features</dt>
+                <dt>Características</dt>
                 <dd>76</dd>
 
-                <dt>Model</dt>
+                <dt>Modelo</dt>
                 <dd>XGBoost</dd>
 
-                <dt>Horizon</dt>
-                <dd>1 day</dd>
+                <dt>Horizonte</dt>
+                <dd>1 día</dd>
             </dl>
         </article>
     </div>
 
-    <!-- Dynamic SHAP metrics -->
+    <!-- MÉTRICAS SHAP DINÁMICAS -->
     <div id="shap-metrics" class="cards"></div>
 
-    <!-- Dynamic feature importance -->
+    <!-- IMPORTANCIA DE CARACTERÍSTICAS -->
     <figure class="chart-card">
-        <figcaption>Mean absolute SHAP values</figcaption>
+        <figcaption>Promedio de valores SHAP absolutos</figcaption>
         <div id="shap-importance" style="height: 420px;"></div>
     </figure>
 
-    <!-- SHAP summary image -->
+    <!-- RESUMEN SHAP -->
     <figure class="chart-card">
-        <figcaption>SHAP Summary Plot</figcaption>
+        <figcaption>Gráfica resumen SHAP</figcaption>
 
         <p class="muted">
-            Distribution of SHAP values across observations, showing
-            feature influence and contribution direction.
+            Distribución de los valores SHAP entre las observaciones,
+            mostrando la influencia de las características y la
+            dirección de sus contribuciones.
         </p>
 
         <div class="chart-canvas-wrap">
             <img
                 id="shap-summary-image"
                 src="/api/shap-images/t2m_min_shap_summary.png"
-                alt="SHAP summary plot for minimum temperature"
+                alt="Gráfica resumen SHAP para temperatura mínima"
                 style="display:block; width:100%; height:auto; object-fit:contain;"
             >
         </div>
     </figure>
 
     <p class="muted">
-        These percentages correspond to the 2025 explainability
-        experiment and should not be interpreted as causal effects.
+        Estos porcentajes corresponden al experimento de
+        interpretabilidad de 2025 y no deben interpretarse
+        como efectos causales.
     </p>
 </section>
 
 
-<!-- LOCAL EXPLANATION -->
+<!-- EXPLICACIÓN LOCAL -->
 <section>
-    <h2>Local explanation — one forecast</h2>
+    <h2>Explicación local: un pronóstico</h2>
 
     <p>
-        Global importance describes the model as a whole, but it does
-        not explain why a particular prediction was generated.
-        A local SHAP waterfall decomposes an individual prediction
-        into its feature contributions.
+        La importancia global describe el modelo en su conjunto,
+        pero no explica por qué se generó una predicción específica.
+        Una gráfica waterfall de SHAP descompone una predicción
+        individual en las contribuciones de sus características.
     </p>
 
     <p>
-        Starting from the base value, each feature moves the prediction
-        upward or downward until the model output is reached.
-        The largest contributions are the most influential for
-        that specific observation.
+        Partiendo del valor base, cada característica desplaza
+        la predicción hacia arriba o hacia abajo hasta alcanzar
+        la salida del modelo. Las contribuciones de mayor magnitud
+        son las más influyentes para esa observación específica.
     </p>
 
     <article class="card">
         <header>
-            <h3>Select an observation</h3>
+            <h3>Seleccionar una observación</h3>
         </header>
 
         <select id="shap-case">
-            <option value="typical_p25">Typical case (P25)</option>
-            <option value="typical_p75">Typical case (P75)</option>
-            <option value="largest_overestimate">Largest overestimate</option>
-            <option value="largest_underestimate">Largest underestimate</option>
+            <option value="typical_p25">Caso típico (P25)</option>
+            <option value="typical_p75">Caso típico (P75)</option>
+            <option value="largest_overestimate">Mayor sobreestimación</option>
+            <option value="largest_underestimate">Mayor subestimación</option>
         </select>
 
         <div id="shap-case-details">
             <p class="muted">
-                Select a case to inspect its individual explanation.
+                Selecciona un caso para consultar su explicación individual.
             </p>
         </div>
     </article>
 
-    <!-- Waterfall generated by the SHAP pipeline -->
+    <!-- WATERFALL SHAP -->
     <figure class="chart-card">
-    <figcaption>SHAP Waterfall Plot</figcaption>
+        <figcaption>Gráfica waterfall SHAP</figcaption>
 
-    <img
-        id="shap-waterfall-image"
-        src=""
-        alt="SHAP waterfall plot"
-        style="display:none; width:100%; height:auto; object-fit:contain;"
-    >
+        <img
+            id="shap-waterfall-image"
+            src=""
+            alt="Gráfica waterfall SHAP"
+            style="display:none; width:100%; height:auto; object-fit:contain;"
+        >
 
-    <p id="shap-waterfall-placeholder" class="muted">
-        Select a prediction target and observation to load its waterfall plot.
-    </p>
-</figure>
+        <p id="shap-waterfall-placeholder" class="muted">
+            Selecciona una variable objetivo y una observación
+            para cargar su gráfica waterfall.
+        </p>
+    </figure>
 </section>
 
 
-<!-- CASE SELECTION -->
+<!-- SELECCIÓN DE CASOS -->
 <section>
-    <h2>Which cases are explained?</h2>
+    <h2>¿Qué casos se explican?</h2>
 
     <p>
-        SHAP and LIME explain the same selected observations.
-        The experiment includes representative and critical cases
-        to examine model behavior under different conditions.
+        SHAP y LIME explican las mismas observaciones seleccionadas.
+        El experimento incluye casos representativos y críticos
+        para examinar el comportamiento del modelo bajo diferentes
+        condiciones.
     </p>
 
     <div class="cards">
 
         <article class="card">
             <header>
-                <h3>Typical cases</h3>
+                <h3>Casos típicos</h3>
             </header>
             <p>
-                Observations at the 25th and 75th percentiles
-                of the model prediction.
+                Observaciones ubicadas en los percentiles 25 y 75
+                de la distribución de predicciones del modelo.
             </p>
         </article>
 
         <article class="card">
             <header>
-                <h3>Uncertain rainfall prediction</h3>
+                <h3>Predicción de lluvia incierta</h3>
             </header>
             <p>
-                A case where the model has greater prediction uncertainty.
+                Caso en el que el modelo presenta mayor incertidumbre
+                en su predicción.
             </p>
         </article>
 
         <article class="card">
             <header>
-                <h3>Missed rainfall event</h3>
+                <h3>Evento de lluvia no detectado</h3>
             </header>
             <p>
-                An observed event that the model failed to predict.
+                Se observa un evento de precipitación que el modelo
+                no logró predecir.
             </p>
         </article>
 
         <article class="card">
             <header>
-                <h3>False rainfall alarm</h3>
+                <h3>Falsa alarma de lluvia</h3>
             </header>
             <p>
-                A predicted event that did not occur.
+                El modelo predice un evento de precipitación
+                que no ocurrió.
             </p>
         </article>
 
         <article class="card">
             <header>
-                <h3>Temperature errors</h3>
+                <h3>Errores de temperatura</h3>
             </header>
             <p>
-                Cases with the largest overestimation and underestimation.
+                Casos con las mayores sobreestimaciones y
+                subestimaciones de temperatura.
             </p>
         </article>
 
@@ -310,26 +325,28 @@
 </section>
 
 
-<!-- SHAP AND LIME -->
+<!-- SHAP Y LIME -->
 <section>
-    <h2>SHAP vs. LIME: explanation consistency</h2>
+    <h2>SHAP y LIME: consistencia entre explicaciones</h2>
 
     <p>
-        SHAP and LIME use different approaches to explain model
-        predictions. Comparing them provides an additional check
-        on whether the identified drivers are consistent.
+        SHAP y LIME utilizan enfoques diferentes para explicar
+        las predicciones del modelo. Compararlos proporciona
+        una comprobación adicional sobre la consistencia de
+        las variables identificadas como relevantes.
     </p>
 
-    <p>The comparison considers two aspects:</p>
+    <p>La comparación considera dos aspectos:</p>
 
     <ul>
         <li>
-            <strong>Top-5 overlap:</strong> how many of the five most
-            important features are shared by both methods.
+            <strong>Solapamiento Top-5:</strong> cuántas de las
+            cinco características más importantes son compartidas
+            por ambos métodos.
         </li>
         <li>
-            <strong>Sign agreement:</strong> whether both methods
-            identify the same direction of contribution.
+            <strong>Concordancia de signo:</strong> si ambos métodos
+            identifican la misma dirección de contribución.
         </li>
     </ul>
 
@@ -337,21 +354,21 @@
         <table class="data-table">
             <thead>
                 <tr>
-                    <th>Evaluation</th>
-                    <th>Rain occurrence</th>
-                    <th>Minimum temperature</th>
+                    <th>Evaluación</th>
+                    <th>Ocurrencia de lluvia</th>
+                    <th>Temperatura mínima</th>
                 </tr>
             </thead>
 
             <tbody>
                 <tr>
-                    <td>SHAP–LIME top-5 overlap</td>
+                    <td>Solapamiento Top-5 SHAP–LIME</td>
                     <td>64–80%</td>
                     <td>64–80%</td>
                 </tr>
 
                 <tr>
-                    <td>Sign agreement</td>
+                    <td>Concordancia de signo</td>
                     <td>100%</td>
                     <td>100%</td>
                 </tr>
@@ -360,102 +377,110 @@
     </div>
 
     <p class="muted">
-        The overlap range summarizes the selected cases; it is not
-        a single global agreement score for all observations.
+        El rango de solapamiento resume los casos seleccionados;
+        no representa una puntuación global única de concordancia
+        para todas las observaciones.
     </p>
 </section>
 
 
-<!-- LIMITATIONS -->
+<!-- LIMITACIONES -->
 <section>
-    <h2>Interpretation and limitations</h2>
+    <h2>Interpretación y limitaciones</h2>
 
     <div class="cards">
 
         <article class="card">
             <header>
-                <h3>Correlated variables</h3>
+                <h3>Variables correlacionadas</h3>
             </header>
             <p>
-                Related features, such as solar radiation and its
-                lagged values, may receive contributions with
-                opposite directions.
+                Las características relacionadas, como la radiación
+                solar y sus valores rezagados, pueden recibir
+                contribuciones en direcciones opuestas.
             </p>
         </article>
 
         <article class="card">
             <header>
-                <h3>Persistence</h3>
+                <h3>Persistencia temporal</h3>
             </header>
             <p>
-                The minimum-temperature model relies heavily on today's
-                T2M_MIN, indicating that part of its predictive ability
-                comes from temporal continuity.
+                El modelo de temperatura mínima depende en gran medida
+                del valor actual de T2M_MIN, lo que indica que parte
+                de su capacidad predictiva proviene de la continuidad
+                temporal.
             </p>
         </article>
 
         <article class="card">
             <header>
-                <h3>Limited temporal evaluation</h3>
+                <h3>Evaluación temporal limitada</h3>
             </header>
             <p>
-                The explainability assessment uses one test year (2025),
-                so it does not establish stability across multiple
-                independent test years.
+                La evaluación de interpretabilidad utiliza un único
+                año de prueba (2025), por lo que no demuestra
+                estabilidad en múltiples periodos de prueba
+                independientes.
             </p>
         </article>
 
         <article class="card">
             <header>
-                <h3>Spatial scope</h3>
+                <h3>Alcance espacial</h3>
             </header>
             <p>
-                The explanations apply to 11 municipalities and daily
-                municipal-scale predictions, not neighborhood-level conditions.
+                Las explicaciones corresponden a 11 municipios
+                y predicciones diarias a escala municipal, no a
+                condiciones específicas de cada colonia.
             </p>
         </article>
 
     </div>
 
     <p>
-        SHAP explains how the model distributes its prediction
-        among the input features. It does not establish that a
-        particular environmental variable causes the predicted outcome.
+        SHAP explica cómo el modelo distribuye su predicción
+        entre las características de entrada. No demuestra
+        que una variable ambiental determinada cause el
+        resultado predicho.
     </p>
 </section>
 
 
-<!-- CONCLUSION -->
+<!-- CONCLUSIÓN -->
 <section>
-    <h2>Overall assessment</h2>
+    <h2>Evaluación general</h2>
 
     <article class="card">
         <header>
-            <h3>Explainability assessment</h3>
-            <span class="badge badge-alerta">Partially explainable</span>
+            <h3>Evaluación de interpretabilidad</h3>
+            <span class="badge badge-alerta">Parcialmente explicable</span>
         </header>
 
         <p>
-            The explainability assessment classifies the XGBoost pilot
-            as <strong>PARTIALLY EXPLAINABLE</strong>, with an average
-            score of 1.33 out of 2 across the six evaluation criteria.
+            La evaluación de interpretabilidad clasifica el piloto
+            XGBoost como <strong>PARCIALMENTE EXPLICABLE</strong>,
+            con una puntuación promedio de 1.33 sobre 2 en los
+            seis criterios de evaluación.
         </p>
     </article>
 
     <p>
-        Both prediction tasks show high transparency and consistency
-        between SHAP and LIME. However, the rainfall model distributes
-        its impact across several features, while the temperature
-        model depends substantially on the current minimum temperature.
-        These characteristics limit how confidently the predictions
-        can be communicated to stakeholders.
+        Ambas tareas de predicción muestran una alta transparencia
+        y consistencia entre SHAP y LIME. Sin embargo, el modelo
+        de lluvia distribuye su impacto entre varias características,
+        mientras que el modelo de temperatura depende considerablemente
+        de la temperatura mínima actual. Estas características limitan
+        el grado de confianza con el que pueden comunicarse las
+        predicciones a las partes interesadas.
     </p>
 
     <p>
-        SHAP therefore complements predictive performance evaluation:
-        it helps identify the variables behind the model's behavior,
-        investigate errors and understand the limitations of the
-        environmental risk predictions.
+        Por lo tanto, SHAP complementa la evaluación del rendimiento
+        predictivo: permite identificar las variables asociadas
+        al comportamiento del modelo, investigar errores y
+        comprender las limitaciones de las predicciones de
+        riesgo ambiental.
     </p>
 </section>
 

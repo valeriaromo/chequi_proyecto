@@ -301,3 +301,36 @@ article.functionality-card {
         flex: none;
     }
 }
+
+.uso-responsable {
+    display: flex;
+    align-items: center;
+    gap: 1.25rem;
+}
+
+.uso-responsable__imagen {
+    flex: 0 0 110px;
+    width: 110px;
+    height: 110px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid var(--border-color, #ddd);
+    border-radius: 50%;
+    overflow: hidden;
+    padding: 0;
+}
+
+.uso-responsable__imagen img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    border-radius: 50%;
+}
+
+.uso-responsable p {
+    flex: 1;
+    margin: 0;
+    text-align: left;
+    line-height: 1.6;
+}

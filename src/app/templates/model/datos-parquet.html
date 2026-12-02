@@ -1,0 +1,619 @@
+
+{% extends "base.html" %}
+
+{% block title %}Dataset maestro | ChequiProyecto{% endblock %}
+
+{% block content %}
+
+<section class="page-head">
+    <div>
+        <h1>Dataset maestro y formato Parquet</h1>
+        <p class="muted">
+            Integración, transformación y preparación de datos ambientales
+            para el análisis y la predicción de riesgos en Aguascalientes.
+        </p>
+    </div>
+</section>
+
+<section class="cards">
+    <article class="card">
+        <span class="muted">Registros</span>
+        <h2>26,444</h2>
+        <p class="muted">Observaciones municipales y diarias.</p>
+    </article>
+
+    <article class="card">
+        <span class="muted">Variables</span>
+        <h2>74</h2>
+        <p class="muted">Variables ambientales y derivadas.</p>
+    </article>
+
+    <article class="card">
+        <span class="muted">Municipios</span>
+        <h2>11</h2>
+        <p class="muted">Municipios del estado de Aguascalientes.</p>
+    </article>
+
+    <article class="card">
+        <span class="muted">Periodo</span>
+        <h2>2020–2026</h2>
+        <p class="muted">Hasta el 31 de julio de 2026.</p>
+    </article>
+</section>
+
+<section class="card">
+    <h2>1. ¿Qué es el dataset maestro?</h2>
+
+    <p>
+        El dataset maestro es la tabla central de ChequiProyecto.
+        Integra información ambiental de diferentes fuentes en una estructura
+        común, organizada por municipio y fecha. Su objetivo es proporcionar
+        una base consistente para estudiar patrones ambientales, identificar
+        condiciones de riesgo y entrenar modelos de aprendizaje automático.
+    </p>
+
+    <p>
+        Cada fila representa una observación diaria de un municipio.
+        Las columnas contienen información geográfica, meteorológica,
+        atmosférica y variables calculadas durante el proceso de ingeniería
+        de características.
+    </p>
+
+    <div class="kv">
+        <div>
+            <strong>Archivo principal</strong>
+            <span>data/master/master_table.parquet</span>
+        </div>
+        <div>
+            <strong>Dimensión geográfica</strong>
+            <span>data/master/dim_municipios.parquet</span>
+        </div>
+    </div>
+</section>
+
+<section class="card">
+    <h2>2. Integración de fuentes de información</h2>
+
+    <p>
+        El proyecto utiliza fuentes públicas y productos de observación
+        ambiental. Los datos se integran mediante referencias geográficas
+        y temporales para construir una serie diaria por municipio.
+    </p>
+
+    <div class="table-wrap">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Fuente</th>
+                    <th>Información utilizada</th>
+                    <th>Aplicación</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td>INEGI</td>
+                    <td>Información geográfica y territorial</td>
+                    <td>Identificación y delimitación municipal.</td>
+                </tr>
+                <tr>
+                    <td>CHIRPS</td>
+                    <td>Precipitación</td>
+                    <td>Análisis de lluvias y eventos extremos.</td>
+                </tr>
+                <tr>
+                    <td>NASA POWER</td>
+                    <td>Variables meteorológicas</td>
+                    <td>Caracterización de condiciones climáticas.</td>
+                </tr>
+                <tr>
+                    <td>OpenAQ</td>
+                    <td>Contaminantes atmosféricos</td>
+                    <td>Información de calidad del aire disponible.</td>
+                </tr>
+                <tr>
+                    <td>MAIAC</td>
+                    <td>Profundidad óptica de aerosoles (AOD)</td>
+                    <td>Caracterización de aerosoles atmosféricos.</td>
+                </tr>
+                <tr>
+                    <td>CENAPRED</td>
+                    <td>Información relacionada con peligros y riesgos</td>
+                    <td>Contextualización de amenazas ambientales.</td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+
+    <p class="muted">
+        La cobertura y resolución de cada fuente son diferentes.
+        Por ello, la integración debe considerar la fecha, la ubicación,
+        la disponibilidad y los valores faltantes de cada variable.
+    </p>
+</section>
+
+<section class="card">
+    <h2>3. Integración espacial y temporal</h2>
+
+    <p>
+        Para combinar las fuentes se utiliza una estructura basada en
+        dos dimensiones principales: municipio y fecha.
+        Esto permite relacionar las observaciones ambientales que
+        corresponden al mismo espacio geográfico y periodo.
+    </p>
+
+    <div class="formula">
+        <span class="muted">Clave lógica de una observación</span>
+        <p>
+            <strong>Registro = (municipio, fecha)</strong>
+        </p>
+    </div>
+
+    <p>
+        Cuando una fuente tiene una resolución espacial diferente,
+        sus observaciones deben asociarse con la unidad geográfica
+        correspondiente. De manera similar, los datos se alinean
+        temporalmente para evitar combinar periodos incompatibles.
+    </p>
+
+    <div class="formula">
+        <span class="muted">Estructura conceptual de integración</span>
+        <p>
+            <strong>
+                Dataset maestro =
+                Datos geográficos
+                ⋈ Datos meteorológicos
+                ⋈ Datos atmosféricos
+                ⋈ Variables derivadas
+            </strong>
+        </p>
+        <p class="muted">
+            ⋈ representa una unión o integración mediante claves comunes.
+        </p>
+    </div>
+</section>
+
+<section class="card">
+    <h2>4. Ingeniería de características temporales</h2>
+
+    <p>
+        Las variables ambientales presentan patrones temporales:
+        estacionalidad, variaciones diarias y cambios asociados con
+        condiciones meteorológicas. Por ello, se generan características
+        que permiten representar el comportamiento del entorno.
+    </p>
+
+    <h3>Variables cíclicas del día del año</h3>
+
+    <p>
+        El día del año es una variable cíclica: el último día de diciembre
+        está temporalmente cerca del primero de enero. Para representar
+        esta relación se utilizan funciones seno y coseno.
+    </p>
+
+    <div class="formula">
+        \[
+        \text{sin\_aod} =
+        \sin\left(\frac{2\pi \cdot DOY}{365.25}\right)
+        \]
+
+        \[
+        \text{cos\_aod} =
+        \cos\left(\frac{2\pi \cdot DOY}{365.25}\right)
+        \]
+    </div>
+
+    <p class="muted">
+        DOY representa el día del año. Estas transformaciones permiten
+        conservar la continuidad del ciclo anual y representar la
+        estacionalidad mediante variables numéricas.
+    </p>
+
+    <h3>Variables rezagadas (lags)</h3>
+
+    <p>
+        Las condiciones ambientales recientes pueden aportar información
+        para estimar las condiciones futuras. Las variables rezagadas
+        representan observaciones anteriores de una misma variable.
+    </p>
+
+    <div class="formula">
+        \[
+        X_{t-k} = \text{valor de la variable en el día } t-k
+        \]
+    </div>
+
+    <p>
+        Por ejemplo, un rezago de un día utiliza la observación del día
+        anterior. Los rezagos permiten que los modelos identifiquen
+        relaciones temporales sin utilizar información futura.
+    </p>
+
+    <h3>Ventanas móviles</h3>
+
+    <p>
+        Las ventanas móviles resumen el comportamiento reciente de una
+        variable a lo largo de un periodo determinado.
+    </p>
+
+    <div class="formula">
+        \[
+        \overline{X}_{t,w} =
+        \frac{1}{w}\sum_{i=0}^{w-1}X_{t-i}
+        \]
+    </div>
+
+    <p class="muted">
+        Donde w representa el tamaño de la ventana y X representa
+        la variable ambiental. El cálculo debe utilizar únicamente
+        observaciones disponibles hasta el instante t.
+    </p>
+</section>
+
+<section class="card">
+    <h2>5. Normalización estacional de variables</h2>
+
+    <p>
+        Algunas variables meteorológicas tienen patrones estacionales
+        marcados. Por ejemplo, las temperaturas de una misma región
+        pueden variar considerablemente entre invierno y verano.
+    </p>
+
+    <p>
+        Para estudiar desviaciones respecto al comportamiento habitual,
+        se puede calcular una climatología municipal por día del año
+        utilizando una ventana temporal suavizada.
+    </p>
+
+    <div class="formula">
+        \[
+        C_{m,d} =
+        \operatorname{media}
+        \left(X_{m,j}\right)
+        \]
+
+        \[
+        A_{m,t} = X_{m,t} - C_{m,DOY(t)}
+        \]
+    </div>
+
+    <p>
+        Donde:
+    </p>
+
+    <ul>
+        <li><strong>m:</strong> municipio.</li>
+        <li><strong>d:</strong> día del año.</li>
+        <li><strong>C:</strong> climatología de referencia.</li>
+        <li><strong>X:</strong> observación ambiental.</li>
+        <li><strong>A:</strong> anomalía respecto a la climatología.</li>
+    </ul>
+
+    <p class="muted">
+        En ChequiProyecto se utiliza una ventana de suavizado de 15 días
+        para representar la climatología estacional. La climatología
+        utilizada en evaluación debe calcularse exclusivamente con
+        información del conjunto de entrenamiento.
+    </p>
+</section>
+
+<section class="card">
+    <h2>6. Preparación de variables objetivo</h2>
+
+    <p>
+        Para entrenar modelos predictivos, las observaciones históricas
+        se relacionan con una variable objetivo futura. Esto permite
+        formular el problema como una predicción a un horizonte definido.
+    </p>
+
+    <div class="formula">
+        \[
+        y_t = X_{t+h}
+        \]
+    </div>
+
+    <p>
+        Donde h representa el horizonte de predicción. Para un horizonte
+        de un día, el modelo utiliza información disponible en t para
+        estimar la condición ambiental de t+1.
+    </p>
+
+    <h3>Ejemplos de objetivos</h3>
+
+    <div class="table-wrap">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Variable objetivo</th>
+                    <th>Tipo de problema</th>
+                    <th>Interpretación</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td>Precipitación</td>
+                    <td>Regresión</td>
+                    <td>Estimar la cantidad de lluvia futura.</td>
+                </tr>
+                <tr>
+                    <td>Ocurrencia de lluvia</td>
+                    <td>Clasificación</td>
+                    <td>Estimar si se presenta lluvia significativa.</td>
+                </tr>
+                <tr>
+                    <td>Temperatura mínima</td>
+                    <td>Regresión</td>
+                    <td>Estimar la temperatura mínima futura.</td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+
+    <p>
+        Para la clasificación de ocurrencia de lluvia se utiliza una
+        variable binaria basada en un umbral de precipitación.
+    </p>
+
+    <div class="formula">
+        \[
+        y_t =
+        \begin{cases}
+        1 & \text{si } P_{t+h} \geq 1\text{ mm}\\
+        0 & \text{si } P_{t+h} < 1\text{ mm}
+        \end{cases}
+        \]
+    </div>
+
+    <p class="muted">
+        El umbral de 1 mm define el evento de lluvia utilizado para
+        el problema de clasificación.
+    </p>
+</section>
+
+<section class="card">
+    <h2>7. Tratamiento de valores faltantes</h2>
+
+    <p>
+        Las fuentes ambientales pueden presentar periodos sin mediciones,
+        diferencias de cobertura espacial o valores no disponibles.
+        Estos casos deben identificarse antes del entrenamiento.
+    </p>
+
+    <p>
+        La disponibilidad de una variable puede expresarse mediante
+        un indicador:
+    </p>
+
+    <div class="formula">
+        \[
+        M_{i,j} =
+        \begin{cases}
+        1 & \text{si } X_{i,j} \text{ está disponible}\\
+        0 & \text{si } X_{i,j} \text{ está ausente}
+        \end{cases}
+        \]
+    </div>
+
+    <p>
+        El tratamiento depende del tipo de variable, la fuente y el
+        modelo que la utiliza. No todos los valores faltantes deben
+        sustituirse automáticamente: una imputación inadecuada puede
+        introducir patrones artificiales.
+    </p>
+
+    <p class="muted">
+        En particular, las variables con cobertura espacial limitada,
+        como las mediciones de calidad del aire, deben interpretarse
+        considerando su disponibilidad real.
+    </p>
+</section>
+
+<section class="card">
+    <h2>8. ¿Por qué utilizar Parquet?</h2>
+
+    <p>
+        Parquet es un formato de almacenamiento columnar diseñado
+        para trabajar eficientemente con grandes conjuntos de datos.
+        A diferencia de un CSV tradicional, organiza la información
+        por columnas y permite leer únicamente las variables necesarias.
+    </p>
+
+    <div class="cards">
+        <article class="card">
+            <h3>Almacenamiento columnar</h3>
+            <p>
+                Permite acceder a columnas específicas sin tener que
+                cargar todo el conjunto de datos.
+            </p>
+        </article>
+
+        <article class="card">
+            <h3>Compresión</h3>
+            <p>
+                Reduce el espacio ocupado en disco mediante mecanismos
+                de codificación y compresión.
+            </p>
+        </article>
+
+        <article class="card">
+            <h3>Tipos de datos</h3>
+            <p>
+                Conserva tipos estructurados como fechas, números
+                y valores booleanos.
+            </p>
+        </article>
+
+        <article class="card">
+            <h3>Interoperabilidad</h3>
+            <p>
+                Puede utilizarse desde herramientas como Pandas,
+                PyArrow y motores de procesamiento de datos.
+            </p>
+        </article>
+    </div>
+
+    <h3>Lectura con Pandas</h3>
+
+    <pre><code>import pandas as pd
+
+df = pd.read_parquet(
+    "data/master/master_table.parquet"
+)
+
+print(df.shape)
+print(df.info())
+print(df.head())</code></pre>
+
+    <h3>Lectura selectiva de columnas</h3>
+
+    <pre><code>df = pd.read_parquet(
+    "data/master/master_table.parquet",
+    columns=[
+        "date",
+        "municipio",
+        "precipitation",
+        "t2m_min"
+    ]
+)</code></pre>
+
+    <p class="muted">
+        Los nombres de columnas del ejemplo deben coincidir con los
+        nombres reales del archivo.
+    </p>
+</section>
+
+<section class="card">
+    <h2>9. Flujo de preparación del dataset</h2>
+
+    <div class="pipeline">
+        <div class="pipeline-step">
+            <strong>1. Ingesta</strong>
+            <span>Obtención de fuentes ambientales públicas.</span>
+        </div>
+
+        <div class="pipeline-arrow">↓</div>
+
+        <div class="pipeline-step">
+            <strong>2. Limpieza</strong>
+            <span>Revisión de tipos, fechas, duplicados y valores faltantes.</span>
+        </div>
+
+        <div class="pipeline-arrow">↓</div>
+
+        <div class="pipeline-step">
+            <strong>3. Integración</strong>
+            <span>Unión de observaciones mediante municipio y fecha.</span>
+        </div>
+
+        <div class="pipeline-arrow">↓</div>
+
+        <div class="pipeline-step">
+            <strong>4. Ingeniería de características</strong>
+            <span>Variables temporales, rezagos, ventanas y anomalías.</span>
+        </div>
+
+        <div class="pipeline-arrow">↓</div>
+
+        <div class="pipeline-step">
+            <strong>5. Preparación de objetivos</strong>
+            <span>Construcción de variables predictivas y horizontes futuros.</span>
+        </div>
+
+        <div class="pipeline-arrow">↓</div>
+
+        <div class="pipeline-step">
+            <strong>6. Almacenamiento</strong>
+            <span>Exportación de tablas maestras en formato Parquet.</span>
+        </div>
+
+        <div class="pipeline-arrow">↓</div>
+
+        <div class="pipeline-step">
+            <strong>7. Modelado</strong>
+            <span>Consumo del dataset por los módulos de ML y DL.</span>
+        </div>
+    </div>
+</section>
+
+<section class="card">
+    <h2>10. Uso del dataset en los modelos</h2>
+
+    <p>
+        El dataset maestro funciona como una fuente común de información
+        para los distintos módulos analíticos de ChequiProyecto.
+        Cada módulo utiliza las variables y transformaciones necesarias
+        para su objetivo.
+    </p>
+
+    <div class="table-wrap">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Módulo</th>
+                    <th>Uso de los datos</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td>XGBoost</td>
+                    <td>Predicción de variables ambientales y análisis de importancia.</td>
+                </tr>
+                <tr>
+                    <td>LSTM</td>
+                    <td>Aprendizaje de patrones temporales a partir de secuencias.</td>
+                </tr>
+                <tr>
+                    <td>K-Means</td>
+                    <td>Identificación de grupos con características ambientales similares.</td>
+                </tr>
+                <tr>
+                    <td>PCA</td>
+                    <td>Exploración de estructura, correlaciones y reducción dimensional.</td>
+                </tr>
+                <tr>
+                    <td>SHAP y LIME</td>
+                    <td>Interpretación de predicciones y contribución de variables.</td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+</section>
+
+<section class="card">
+    <h2>11. Consideraciones para la reproducibilidad</h2>
+
+    <ul>
+        <li>
+            Mantener una clave consistente de municipio y fecha.
+        </li>
+        <li>
+            Evitar duplicados para una misma combinación de municipio y fecha.
+        </li>
+        <li>
+            Verificar los tipos de datos y unidades de cada variable.
+        </li>
+        <li>
+            Documentar la procedencia y cobertura de cada fuente.
+        </li>
+        <li>
+            Separar entrenamiento y evaluación respetando el orden temporal.
+        </li>
+        <li>
+            Calcular transformaciones estadísticas utilizando exclusivamente
+            información disponible en el conjunto de entrenamiento.
+        </li>
+        <li>
+            Conservar los parámetros y configuraciones utilizados para
+            generar las variables derivadas.
+        </li>
+    </ul>
+
+    <div class="formula">
+        <strong>Principio fundamental</strong>
+        <p>
+            La información utilizada para construir una predicción
+            en el instante t no debe contener datos posteriores a t.
+        </p>
+    </div>
+</section>
+
+{% endblock %}

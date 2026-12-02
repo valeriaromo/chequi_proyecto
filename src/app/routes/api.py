@@ -123,3 +123,118 @@ def shap_image(filename: str):
         abort(404, description="SHAP images directory not found.")
 
     return send_from_directory(image_dir, filename)
+
+
+# ---------------------------------------------------------------------
+# K-MEANS SEGMENTATION PATHS
+# ---------------------------------------------------------------------
+
+def get_segmentation_outputs_dir() -> Path:
+    src_dir = Path(current_app.root_path).parent
+    return src_dir / "pipeline" / "segmentation" / "outputs"
+
+
+# ---------------------------------------------------------------------
+# K-MEANS SEGMENTATION IMAGE ENDPOINT
+# ---------------------------------------------------------------------
+
+
+
+@bp.get("/segmentation-images/<path:filename>")
+def segmentation_image(filename: str):
+    allowed_images = {
+        "kmeans_selection.png",
+        "cluster_sizes.png",
+        "centroid_heatmap.png",
+        "cluster_by_month.png",
+        "cluster_by_municipio.png",
+    }
+
+    if filename not in allowed_images:
+        abort(404)
+
+    image_dir = get_segmentation_outputs_dir()
+
+    if not image_dir.is_dir():
+        abort(404, description="Segmentation outputs directory not found.")
+
+    image_path = image_dir / filename
+
+    if not image_path.is_file():
+        abort(404, description=f"Segmentation image not found: {filename}")
+
+    return send_from_directory(image_dir, filename)
+
+def get_lime_outputs_dir() -> Path:
+    src_dir = Path(current_app.root_path).parent
+    return src_dir / "pipeline" / "exp_ai" / "outputs" / "images"
+
+
+@bp.get("/lime-images/<path:filename>")
+def lime_image(filename: str):
+    allowed_images = {
+        "rain_occ_false_alarm_lime.png",
+        "rain_occ_missed_event_lime.png",
+        "rain_occ_most_uncertain_lime.png",
+        "rain_occ_typical_p25_lime.png",
+        "rain_occ_typical_p75_lime.png",
+        "t2m_min_largest_overestimate_lime.png",
+        "t2m_min_largest_underestimate_lime.png",
+        "t2m_min_typical_p25_lime.png",
+        "t2m_min_typical_p75_lime.png",
+    }
+
+    if filename not in allowed_images:
+        abort(404)
+
+    image_dir = get_lime_outputs_dir()
+
+    if not image_dir.is_dir():
+        abort(404, description="LIME outputs directory not found.")
+
+    image_path = image_dir / filename
+
+    if not image_path.is_file():
+        abort(404, description=f"LIME image not found: {filename}")
+
+    return send_from_directory(image_dir, filename)
+
+def get_lstm_image_paths() -> dict[str, Path]:
+    src_dir = Path(current_app.root_path).parent
+
+    return {
+        "learning_curves.png": (
+            src_dir
+            / "pipeline"
+            / "deep_learning"
+            / "outputs"
+            / "figures"
+        ),
+        "calibration.png": (
+            src_dir
+            / "pipeline"
+            / "dl_validation"
+            / "outputs"
+            / "figures"
+        ),
+    }
+
+
+@bp.get("/lstm-images/<path:filename>")
+def lstm_image(filename: str):
+    allowed_images = get_lstm_image_paths()
+
+    if filename not in allowed_images:
+        abort(404)
+
+    image_dir = allowed_images[filename]
+
+    if not image_dir.is_dir():
+        abort(404, description="LSTM image directory not found.")
+
+    image_path = image_dir / filename
+
+    if not image_path.is_file():
+        abort(404, description=f"LSTM image not found: {filename}")
+
+    return send_from_directory(image_dir, filename)

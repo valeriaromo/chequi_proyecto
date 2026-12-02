@@ -12,6 +12,10 @@ _PAGES = {
     "xgboost": "model/xgboost.html",
     "walk-forward": "model/walk_forward.html",
     "shap": "model/shap.html",
+    "kmeans": "model/kmeans.html",
+    "lstm": "model/lstm.html",
+    "lime": "model/lime.html",
+    "datos-parquet": "model/datos-parquet.html",
 }
 
 

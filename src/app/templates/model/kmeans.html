@@ -1,0 +1,677 @@
+{% extends "base.html" %}
+
+{% block title %}K-Means. ChequiProyecto{% endblock %}
+
+{% block content %}
+
+<!-- HEADER -->
+<section class="page-head">
+    <h1>K-Means. Segmentación Ambiental Inteligente</h1>
+    <p class="muted">
+        Identificación de regímenes ambientales en los 11 municipios
+        de Aguascalientes mediante aprendizaje no supervisado.
+    </p>
+</section>
+
+
+<!-- INTRODUCTION -->
+<section>
+    <h2>¿Qué es K-Means?</h2>
+
+    <p>
+        K-Means es un algoritmo de aprendizaje automático no supervisado que
+        divide las observaciones en grupos (clústeres) según
+        su similitud. Cada clúster está representado por un centroide,
+        que resume las características de sus observaciones.
+    </p>
+
+    <p>
+        A diferencia del aprendizaje supervisado, K-Means no requiere una variable
+        objetivo ni categorías predefinidas. En su lugar, descubre
+        estructura en los datos minimizando la distancia
+        intra-clúster entre las observaciones y sus centroides asignados.
+    </p>
+
+    <article class="card">
+        <header>
+            <h3>Conceptos clave</h3>
+        </header>
+
+        <dl class="kv">
+            <dt>Observación</dt>
+            <dd>Un registro municipio-mes.</dd>
+
+            <dt>Clúster</dt>
+            <dd>Un grupo de observaciones con características meteorológicas similares.</dd>
+
+            <dt>Centroide</dt>
+            <dd>El centro representativo de un clúster.</dd>
+
+            <dt>Inercia</dt>
+            <dd>Suma de distancias al cuadrado entre las observaciones y sus centroides asignados.</dd>
+
+            <dt>Coeficiente de Silueta</dt>
+            <dd>Mide qué tan bien se ajusta una observación a su propio clúster en comparación con otros clústeres.</dd>
+        </dl>
+    </article>
+</section>
+
+
+<!-- OBJECTIVE -->
+<section>
+    <h2>Objetivo en ChequiProyecto</h2>
+
+    <p>
+        El pipeline de segmentación identifica regímenes ambientales
+        en Aguascalientes agrupando perfiles meteorológicos mensuales
+        de sus 11 municipios.
+    </p>
+
+    <p>
+        El objetivo es descubrir patrones recurrentes en los
+        datos ambientales, comprender su distribución temporal y espacial,
+        y caracterizar las condiciones asociadas
+        con cada grupo.
+    </p>
+
+    <div class="cards">
+
+        <article class="card">
+            <header>
+                <h3>Alcance espacial</h3>
+                <span class="badge badge-ok">11 municipios</span>
+            </header>
+            <p>
+                El análisis cubre los 11 municipios de
+                Aguascalientes.
+            </p>
+        </article>
+
+        <article class="card">
+            <header>
+                <h3>Unidad de análisis</h3>
+                <span class="badge badge-ok">Municipio-mes</span>
+            </header>
+            <p>
+                Las observaciones diarias se agregan en perfiles
+                meteorológicos mensuales para cada municipio.
+            </p>
+        </article>
+
+        <article class="card">
+            <header>
+                <h3>Enfoque de aprendizaje</h3>
+                <span class="badge badge-ok">No supervisado</span>
+            </header>
+            <p>
+                El algoritmo descubre grupos sin utilizar
+                etiquetas predefinidas ni objetivos de predicción.
+            </p>
+        </article>
+
+    </div>
+</section>
+
+
+<!-- DATA PREPARATION -->
+<section>
+    <h2>Preparación de datos</h2>
+
+    <p>
+        El proceso parte del conjunto de datos maestro del proyecto,
+        que contiene información ambiental diaria para cada
+        municipio. El pipeline de segmentación transforma estos
+        registros diarios en observaciones mensuales.
+    </p>
+
+    <ol>
+        <li>
+            <strong>Agregación mensual:</strong>
+            las variables de precipitación se agregan mediante sumas
+            mensuales, mientras que las demás variables meteorológicas
+            utilizan promedios mensuales.
+        </li>
+        <li>
+            <strong>Filtrado de completitud:</strong>
+            se excluyen los meses con menos de 20 días observados.
+        </li>
+        <li>
+            <strong>Selección de características:</strong>
+            se utilizan 14 variables meteorológicas brutas para la
+            segmentación.
+        </li>
+        <li>
+            <strong>Variables excluidas:</strong>
+            AOD, variables rezagadas, promedios móviles, objetivos
+            de predicción, variables estáticas y variables
+            relacionadas con ciclones no se incluyen.
+        </li>
+    </ol>
+
+    <article class="card">
+        <header>
+            <h3>¿Por qué agregar por mes?</h3>
+        </header>
+        <p>
+            La agregación mensual reduce las fluctuaciones diarias y
+            proporciona una representación más estable de las
+            condiciones meteorológicas experimentadas por cada
+            municipio.
+        </p>
+        <p>
+            Las observaciones resultantes representan perfiles
+            municipio-mes en lugar de mediciones diarias individuales.
+        </p>
+    </article>
+</section>
+
+
+<!-- PCA AND STANDARDIZATION -->
+<section>
+    <h2>Estandarización y reducción de dimensionalidad</h2>
+
+    <p>
+        Antes del agrupamiento, las variables meteorológicas seleccionadas
+        se estandarizan mediante normalización z-score. Esto evita que
+        las variables con escalas numéricas mayores dominen
+        los cálculos de distancia.
+    </p>
+
+    <p>
+        Posteriormente se aplica el Análisis de Componentes Principales (PCA)
+        a la matriz estandarizada municipio-mes. La transformación
+        retiene suficientes componentes principales para explicar el 90% de la
+        varianza acumulada.
+    </p>
+
+    <div class="cards">
+
+        <article class="card">
+            <header>
+                <h3>StandardScaler</h3>
+            </header>
+            <p>
+                Centra cada variable alrededor de cero y la escala
+                según su desviación estándar.
+            </p>
+            <p class="muted">
+                Esto hace comparables las variables meteorológicas con diferentes
+                unidades y escalas.
+            </p>
+        </article>
+
+        <article class="card">
+            <header>
+                <h3>Análisis de Componentes Principales</h3>
+            </header>
+            <p>
+                Transforma las variables estandarizadas en un conjunto más pequeño
+                de componentes que preservan el 90% de la
+                varianza acumulada.
+            </p>
+            <p class="muted">
+                PCA se utiliza aquí como paso de preprocesamiento para
+                el agrupamiento descriptivo.
+            </p>
+        </article>
+
+    </div>
+
+    <p>
+        Esta implementación de PCA es diferente de los experimentos
+        de PCA walk-forward utilizados en el modelado predictivo. La segmentación
+        es descriptiva, por lo que aplica una única transformación PCA
+        a la matriz completa municipio-mes.
+    </p>
+</section>
+
+
+<!-- KMEANS IMPLEMENTATION -->
+<section>
+    <h2>Implementación de K-Means</h2>
+
+    <p>
+        K-Means se ajusta utilizando los componentes principales generados
+        durante el preprocesamiento. El pipeline evalúa diferentes
+        configuraciones de clústeres para identificar un número adecuado
+        de regímenes ambientales.
+    </p>
+
+    <article class="card">
+        <header>
+            <h3>Configuración de entrenamiento</h3>
+        </header>
+
+        <dl class="kv">
+            <dt>Algoritmo</dt>
+            <dd>K-Means</dd>
+
+            <dt>Valores candidatos de K</dt>
+            <dd>2 a 10</dd>
+
+            <dt>K final mínimo</dt>
+            <dd>3</dd>
+
+            <dt>Inicializaciones</dt>
+            <dd>10 (n_init=10)</dd>
+
+            <dt>Semilla aleatoria</dt>
+            <dd>42</dd>
+
+            <dt>Entrada</dt>
+            <dd>Observaciones municipio-mes transformadas por PCA</dd>
+        </dl>
+    </article>
+
+    <p>
+        El pipeline evalúa cada configuración utilizando la inercia
+        y el Coeficiente de Silueta. El método del codo ayuda a identificar
+        rendimientos decrecientes en la reducción de la dispersión
+        intra-clúster.
+    </p>
+
+    <p>
+        La selección final elige el K con el Coeficiente de Silueta
+        más alto entre las configuraciones con K mayor
+        o igual a 3. Esta restricción evita seleccionar
+        K=2 cuando representa principalmente una separación
+        estacional amplia.
+    </p>
+
+    <figure class="chart-card">
+        <figcaption>Selección de clústeres: inercia y silueta</figcaption>
+
+        <p class="muted">
+            Comparación de las configuraciones candidatas de clústeres
+            para identificar un número adecuado de regímenes ambientales.
+        </p>
+
+        <div class="chart-canvas-wrap">
+            <img
+                src="{{ url_for('api.segmentation_image', filename='kmeans_selection.png') }}"
+                alt="Gráfico de selección de K-Means mostrando inercia y coeficientes de silueta"
+                loading="lazy"
+                style="display:block; width:100%; height:auto; object-fit:contain;"
+            >
+        </div>
+    </figure>
+</section>
+
+
+<!-- CLUSTER SIZES -->
+<section>
+    <h2>Distribución de clústeres</h2>
+
+    <p>
+        Una vez seleccionada la configuración final, cada
+        observación municipio-mes recibe una asignación de clúster.
+        La distribución de observaciones ayuda a
+        identificar el tamaño relativo de cada régimen ambiental.
+    </p>
+
+    <figure class="chart-card">
+        <figcaption>Número de observaciones por clúster</figcaption>
+
+        <p class="muted">
+            Distribución de las observaciones municipio-mes
+            asignadas a cada clúster.
+        </p>
+
+        <div class="chart-canvas-wrap">
+            <img
+                src="{{ url_for('api.segmentation_image', filename='cluster_sizes.png') }}"
+                alt="Número de observaciones municipio-mes en cada clúster"
+                loading="lazy"
+                style="display:block; width:100%; height:auto; object-fit:contain;"
+            >
+        </div>
+    </figure>
+
+    <p>
+        Las etiquetas de clúster son identificadores numéricos. Su significado
+        ambiental debe interpretarse a través de las características
+        de sus centroides en lugar de asumir que un número de clúster
+        específico representa una categoría de riesgo particular.
+    </p>
+</section>
+
+
+<!-- CENTROID CHARACTERIZATION -->
+<section>
+    <h2>Caracterización ambiental</h2>
+
+    <p>
+        El centroide de cada clúster representa su perfil
+        meteorológico característico. La comparación de los valores de los centroides ayuda a
+        identificar qué variables distinguen un régimen ambiental
+        de otro.
+    </p>
+
+    <figure class="chart-card">
+        <figcaption>Mapa de calor de centroides de clústeres</figcaption>
+
+        <p class="muted">
+            Mapa de calor de las características meteorológicas
+            asociadas con cada clúster.
+        </p>
+
+        <div class="chart-canvas-wrap">
+            <img
+                src="{{ url_for('api.segmentation_image', filename='centroid_heatmap.png') }}"
+                alt="Mapa de calor mostrando los perfiles meteorológicos de los centroides de clústeres"
+                loading="lazy"
+                style="display:block; width:100%; height:auto; object-fit:contain;"
+            >
+        </div>
+    </figure>
+
+    <p>
+        La etapa de caracterización también calcula la proporción
+        de varianza explicada por los clústeres para cada variable
+        utilizando eta-cuadrado (η²). Esto ayuda a identificar qué
+        variables meteorológicas contribuyen más a la
+        diferenciación entre grupos.
+    </p>
+</section>
+
+
+<!-- TEMPORAL DISTRIBUTION -->
+<section>
+    <h2>Distribución temporal</h2>
+
+    <p>
+        Los regímenes ambientales pueden estar relacionados con patrones estacionales.
+        Para investigar esta relación, el pipeline examina
+        cómo se distribuyen las asignaciones de clústeres a lo largo de los meses
+        calendario.
+    </p>
+
+    <figure class="chart-card">
+        <figcaption>Distribución de clústeres por mes calendario</figcaption>
+
+        <p class="muted">
+            Distribución de los regímenes ambientales a través de los
+            meses del año.
+        </p>
+
+        <div class="chart-canvas-wrap">
+            <img
+                src="{{ url_for('api.segmentation_image', filename='cluster_by_month.png') }}"
+                alt="Distribución de clústeres por mes calendario"
+                loading="lazy"
+                style="display:block; width:100%; height:auto; object-fit:contain;"
+            >
+        </div>
+    </figure>
+
+    <p>
+        La relación entre las asignaciones de clústeres y el
+        mes calendario también se evalúa utilizando la Información Mutua
+        Normalizada (NMI). Esto ayuda a cuantificar qué tan
+        fuertemente está asociada la segmentación con
+        la estacionalidad.
+    </p>
+</section>
+
+
+<!-- MUNICIPAL DISTRIBUTION -->
+<section>
+    <h2>Distribución municipal</h2>
+
+    <p>
+        La segmentación también se examina geográficamente.
+        La composición de clústeres de cada municipio ayuda
+        a identificar si los regímenes ambientales se comparten
+        en toda la región o se concentran en municipios
+        particulares.
+    </p>
+
+    <figure class="chart-card">
+        <figcaption>Composición de clústeres por municipio</figcaption>
+
+        <p class="muted">
+            Distribución de las observaciones municipio-mes
+            a través de los regímenes ambientales identificados.
+        </p>
+
+        <div class="chart-canvas-wrap">
+            <img
+                src="{{ url_for('api.segmentation_image', filename='cluster_by_municipio.png') }}"
+                alt="Composición de clústeres en los 11 municipios de Aguascalientes"
+                loading="lazy"
+                style="display:block; width:100%; height:auto; object-fit:contain;"
+            >
+        </div>
+    </figure>
+
+    <p>
+        También se calcula la NMI contra el municipio para cuantificar
+        la asociación entre los clústeres resultantes y
+        la ubicación geográfica.
+    </p>
+</section>
+
+
+<!-- VALIDATION -->
+<section>
+    <h2>Validación de clústeres</h2>
+
+    <p>
+        La etapa de caracterización evalúa la calidad y
+        estabilidad de la segmentación resultante utilizando varias
+        métricas complementarias.
+    </p>
+
+    <div class="cards">
+
+        <article class="card">
+            <header>
+                <h3>Coeficiente de Silueta</h3>
+            </header>
+            <p>
+                Mide qué tan similar es cada observación a su
+                clúster asignado en comparación con los clústeres vecinos.
+            </p>
+        </article>
+
+        <article class="card">
+            <header>
+                <h3>Índice Davies-Bouldin</h3>
+            </header>
+            <p>
+                Evalúa la similitud promedio entre clústeres.
+                Valores más bajos indican una mejor separación.
+            </p>
+        </article>
+
+        <article class="card">
+            <header>
+                <h3>Índice Calinski-Harabasz</h3>
+            </header>
+            <p>
+                Compara la dispersión entre clústeres con
+                la dispersión intra-clúster. Valores más altos
+                generalmente indican grupos mejor definidos.
+            </p>
+        </article>
+
+        <article class="card">
+            <header>
+                <h3>ARI Bootstrap</h3>
+            </header>
+            <p>
+                Evalúa la estabilidad de los clústeres a través de 30 reajustes
+                utilizando submuestras aleatorias del 80% de las observaciones.
+            </p>
+        </article>
+
+        <article class="card">
+            <header>
+                <h3>Información Mutua Normalizada</h3>
+            </header>
+            <p>
+                Mide la asociación entre las asignaciones de clústeres
+                y el mes calendario o el municipio.
+            </p>
+        </article>
+
+        <article class="card">
+            <header>
+                <h3>Eta-cuadrado (η²)</h3>
+            </header>
+            <p>
+                Mide cuánta varianza de cada variable
+                es explicada por las asignaciones de clústeres.
+            </p>
+        </article>
+
+    </div>
+</section>
+
+
+<!-- EXECUTION -->
+<section>
+    <h2>Reproducibilidad</h2>
+
+    <p>
+        El pipeline de segmentación está organizado en módulos
+        independientes para configuración, preparación de datos, agrupamiento,
+        caracterización, visualización y generación de informes.
+    </p>
+
+    <article class="card">
+        <header>
+            <h3>Ejecutar el pipeline completo de segmentación</h3>
+        </header>
+
+        <pre><code>cd src/pipeline/segmentation
+python run_all.py</code></pre>
+
+        <p>
+            Para forzar un número específico de clústeres:
+        </p>
+
+        <pre><code>python run_all.py --k 4</code></pre>
+
+        <p>
+            Para regenerar el informe Markdown a partir de las salidas existentes:
+        </p>
+
+        <pre><code>python report.py</code></pre>
+    </article>
+
+    <p>
+        Las salidas generadas se almacenan en
+        <code>src/pipeline/segmentation/outputs/</code>,
+        incluyendo asignaciones de clústeres, resultados de configuración,
+        métricas de caracterización, visualizaciones y el
+        informe de segmentación inteligente.
+    </p>
+</section>
+
+
+<!-- LIMITATIONS -->
+<section>
+    <h2>Interpretación y limitaciones</h2>
+
+    <div class="cards">
+
+        <article class="card">
+            <header>
+                <h3>Estacionalidad</h3>
+            </header>
+            <p>
+                Los clústeres identificados pueden estar fuertemente asociados
+                con patrones estacionales. Esta relación se
+                evalúa utilizando NMI contra el mes calendario.
+            </p>
+        </article>
+
+        <article class="card">
+            <header>
+                <h3>Cobertura espacial</h3>
+            </header>
+            <p>
+                El análisis incluye solo 11 municipios,
+                lo que limita la diversidad geográfica de
+                las observaciones.
+            </p>
+        </article>
+
+        <article class="card">
+            <header>
+                <h3>Agregación mensual</h3>
+            </header>
+            <p>
+                Agregar observaciones diarias en perfiles mensuales
+                oculta la variabilidad dentro de cada mes.
+            </p>
+        </article>
+
+        <article class="card">
+            <header>
+                <h3>Supuestos del algoritmo</h3>
+            </header>
+            <p>
+                K-Means favorece clústeres compactos y puede ser
+                sensible a la distribución y geometría
+                de las observaciones.
+            </p>
+        </article>
+
+        <article class="card">
+            <header>
+                <h3>Sin validación externa</h3>
+            </header>
+            <p>
+                Los clústeres resultantes no han sido validados
+                contra un conjunto independiente de etiquetas oficiales
+                de regímenes ambientales.
+            </p>
+        </article>
+
+    </div>
+
+    <p>
+        Esta segmentación es descriptiva y exploratoria.
+        No genera pronósticos ambientales,
+        establece categorías oficiales de riesgo ni demuestra
+        relaciones causales.
+    </p>
+</section>
+
+
+<!-- CONCLUSION -->
+<section>
+    <h2>Evaluación general</h2>
+
+    <article class="card">
+        <header>
+            <h3>Segmentación ambiental inteligente</h3>
+            <span class="badge badge-ok">Aprendizaje no supervisado</span>
+        </header>
+
+        <p>
+            K-Means proporciona una forma estructurada de explorar
+            similitudes entre perfiles meteorológicos mensuales
+            en los municipios de Aguascalientes.
+        </p>
+
+        <p>
+            Al combinar agregación mensual, estandarización,
+            PCA, agrupamiento y caracterización cuantitativa,
+            el pipeline produce grupos ambientales interpretables
+            que pueden apoyar análisis exploratorios adicionales.
+        </p>
+
+        <p>
+            El informe de segmentación también evalúa la
+            preparación analítica del proyecto a través de las categorías
+            <strong>LISTO PARA ANALÍTICA AVANZADA</strong>,
+            <strong>CONDICIONALMENTE LISTO</strong> y
+            <strong>DATOS ADICIONALES REQUERIDOS</strong>.
+        </p>
+    </article>
+</section>
+
+{% endblock %}

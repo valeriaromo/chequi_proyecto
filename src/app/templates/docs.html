@@ -1,26 +1,325 @@
+
 {% extends "base.html" %}
 {% block title %}Docs. ChequiProyecto{% endblock %}
 
 {% block content %}
+
 <section class="page-head">
-  <h1>Documentation</h1>
-  <p class="muted">Sources, licensing, and known limits.</p>
+  <h1>Documentación</h1>
+  <p class="muted">
+    Metodología, confiabilidad, limitaciones y atribuciones
+    de las fuentes de información de ChequiProyecto.
+  </p>
 </section>
 
-{% include "partials/fuentes.html" %}
+<section>
+  <h2>Acerca del proyecto</h2>
+  <p>
+    ChequiProyecto es una plataforma de análisis y predicción
+    de riesgos ambientales para los 11 municipios de
+    Aguascalientes. Integra datos ambientales públicos y
+    técnicas de aprendizaje automático para estudiar
+    patrones y estimar condiciones futuras.
+  </p>
+  <p>
+    El dataset maestro contiene 26,444 registros diarios,
+    correspondientes a 11 municipios y 2,404 días,
+    entre 2020 y el 31 de julio de 2026.
+  </p>
+</section>
 
 <section>
-  <h2>Known limits</h2>
+  <h2>Evidencia de confiabilidad</h2>
+
+  <h3>Integridad de datos</h3>
   <ul>
-    <li>Rain amount and T2M_MAX are not used in production.</li>
-    <li>Rain occurrence and T2M_MIN are active only at horizon 1 day.</li>
-    <li>AOD is kept in the master table but not used as a model feature.</li>
-    <li>OpenAQ is excluded from the master table.</li>
+    <li>26,444 registros en el dataset maestro.</li>
+    <li>53 características reproducidas durante la auditoría temporal.</li>
+    <li>12 cortes temporales aleatorios sin cambios en características históricas al alterar datos futuros.</li>
+    <li>5 comprobaciones de integridad de objetivos con resultado PASS.</li>
+    <li>0 huecos temporales y 0 objetivos desalineados entre 26,433 observaciones evaluadas.</li>
+  </ul>
+
+  <h3>Validación temporal</h3>
+  <p>
+    Los modelos se evalúan mediante walk-forward con ventana
+    expansiva, utilizando los años anteriores para entrenar
+    y periodos posteriores para evaluar. Este procedimiento
+    reduce el riesgo de fuga temporal y aproxima el escenario
+    real de predicción.
+  </p>
+
+  <h3>Resultados de XGBoost</h3>
+  <table class="data-table">
+    <thead>
+      <tr>
+        <th>Objetivo</th>
+        <th>Resultado</th>
+        <th>Interpretación</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>Ocurrencia de lluvia, h=1</td>
+        <td>BSS = 0.234</td>
+        <td>Habilidad positiva frente a climatología.</td>
+      </tr>
+      <tr>
+        <td>Ocurrencia de lluvia, h=1</td>
+        <td>AUC = 0.85</td>
+        <td>Buena capacidad de discriminación.</td>
+      </tr>
+      <tr>
+        <td>T2M_MIN, h=1</td>
+        <td>Skill = 0.19</td>
+        <td>Mejora frente al baseline suavizado.</td>
+      </tr>
+      <tr>
+        <td>T2M_MIN, h=3</td>
+        <td>Skill = 0.03</td>
+        <td>Habilidad reducida.</td>
+      </tr>
+      <tr>
+        <td>T2M_MIN, h=7</td>
+        <td>Skill = -0.03</td>
+        <td>No supera el baseline.</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <p>
+    El BSS de lluvia presenta un intervalo de confianza
+    del 95 % de [0.170, 0.284], calculado mediante bootstrap
+    por bloques mensuales. El resultado fue positivo
+    en los cuatro años evaluados.
+  </p>
+
+  <h3>Validación del aprendizaje profundo</h3>
+  <p>
+    Se comparó LSTM con XGBoost utilizando cinco semillas,
+    cuatro folds y tres configuraciones. XGBoost obtuvo
+    mejores resultados promedio en ambos objetivos.
+    Por ello, no se justifica sustituir el modelo operativo
+    por una arquitectura más compleja.
+  </p>
+
+  <h3>Interpretabilidad</h3>
+  <ul>
+    <li>Solapamiento SHAP-LIME de 64–80 % en las cinco variables principales.</li>
+    <li>Coincidencia de dirección de contribución del 100 %.</li>
+    <li>Error de aditividad SHAP inferior a 0.001.</li>
+  </ul>
+  <p>
+    El análisis exp_ai fue clasificado como
+    PARTIALLY EXPLAINABLE. Sus resultados corresponden
+    al fold de prueba de 2025 y no demuestran estabilidad
+    multianual.
+  </p>
+</section>
+
+<section>
+  <h2>Alcance operativo</h2>
+  <table class="data-table">
+    <thead>
+      <tr>
+        <th>Variable</th>
+        <th>Estado</th>
+        <th>Alcance</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>Ocurrencia de lluvia ≥ 1 mm</td>
+        <td>Activa</td>
+        <td>Predicción a un día.</td>
+      </tr>
+      <tr>
+        <td>Temperatura mínima (T2M_MIN)</td>
+        <td>Activa</td>
+        <td>Predicción a un día.</td>
+      </tr>
+      <tr>
+        <td>Cantidad de lluvia</td>
+        <td>No operativa</td>
+        <td>No supera consistentemente el baseline.</td>
+      </tr>
+      <tr>
+        <td>Temperatura máxima (T2M_MAX)</td>
+        <td>No operativa</td>
+        <td>No se utiliza en producción.</td>
+      </tr>
+      <tr>
+        <td>AOD</td>
+        <td>En dataset</td>
+        <td>No se utiliza como característica operativa.</td>
+      </tr>
+      <tr>
+        <td>OpenAQ PM2.5</td>
+        <td>Excluido</td>
+        <td>No forma parte del dataset maestro actual.</td>
+      </tr>
+    </tbody>
+  </table>
+</section>
+
+<section>
+  <h2>Limitaciones conocidas</h2>
+
+  <h3>Cobertura de datos</h3>
+  <ul>
+    <li>La cobertura está limitada a 11 municipios y al periodo disponible hasta el 31 de julio de 2026.</li>
+    <li>La resolución municipal no representa condiciones específicas de cada colonia o punto geográfico.</li>
+    <li>Los productos satelitales y las estimaciones meteorológicas no equivalen necesariamente a mediciones locales directas.</li>
+    <li>MAIAC presenta aproximadamente 20.6 % de valores faltantes.</li>
+    <li>OpenAQ tiene cobertura limitada a la capital y fue excluido del dataset maestro.</li>
+  </ul>
+
+  <h3>Limitaciones de los modelos</h3>
+  <ul>
+    <li>Solo lluvia y T2M_MIN están activas a un día de anticipación.</li>
+    <li>Los eventos poco frecuentes pueden estar insuficientemente representados.</li>
+    <li>El rendimiento puede variar entre municipios y estaciones.</li>
+    <li>La validación principal cuenta con cuatro folds anuales; 2026 es parcial.</li>
+    <li>Los patrones históricos no garantizan que las condiciones futuras mantengan el mismo comportamiento.</li>
+  </ul>
+
+  <h3>Calibración e interpretabilidad</h3>
+  <ul>
+    <li>La calibración de lluvia presenta sobreconfianza: pendiente 0.66 y ECE 0.040 en Fase 2.</li>
+    <li>Los métodos Platt e isotónico redujeron el ECE aproximadamente a 0.013, pero no mejoraron el BSS.</li>
+    <li>El análisis exp_ai se limita a un único año de prueba.</li>
+    <li>SHAP y LIME explican contribuciones del modelo, pero no establecen causalidad.</li>
+  </ul>
+
+  <h3>Limitaciones metodológicas</h3>
+  <ul>
+    <li>El PCA ajustado globalmente con todos los años puede introducir fuga temporal en los backtests.</li>
+    <li>Las configuraciones exploratorias con variables históricas posteriores no deben considerarse evidencia de rendimiento operativo.</li>
+    <li>Las diferencias entre modelos solo son comparables cuando se utilizan el mismo baseline, periodo y protocolo.</li>
+    <li>Se requiere continuar el monitoreo de cambios en las fuentes y del rendimiento de los modelos.</li>
   </ul>
 </section>
 
 <section>
-  <h2>Attribution</h2>
-  <p>This project uses publicly accessible data from NASA POWER, CHIRPS, INEGI, CENAPRED and MAIAC. It is not endorsed by any of these providers.</p>
+  <h2>Metodología de evaluación</h2>
+  <p>
+    Se utilizan métricas específicas según el problema:
+  </p>
+  <ul>
+    <li><strong>ROC AUC:</strong> discriminación entre eventos y no eventos.</li>
+    <li><strong>Brier Score:</strong> error de las probabilidades estimadas.</li>
+    <li><strong>Brier Skill Score:</strong> habilidad relativa frente a una referencia.</li>
+    <li><strong>ECE:</strong> calibración de probabilidades.</li>
+    <li><strong>MAE y RMSE:</strong> magnitud de errores de regresión.</li>
+    <li><strong>R²:</strong> variabilidad explicada por el modelo.</li>
+  </ul>
+
+  <p>El skill de regresión se calcula como:</p>
+  <p>
+    \[
+    Skill = 1 -
+    \frac{MAE_{\text{modelo}}}
+    {MAE_{\text{baseline}}}
+    \]
+  </p>
+
+  <p>El Brier Skill Score se calcula como:</p>
+  <p>
+    \[
+    BSS = 1 -
+    \frac{BS_{\text{modelo}}}
+    {BS_{\text{referencia}}}
+    \]
+  </p>
+
+  <p>
+    Un resultado positivo indica una mejora respecto
+    a la referencia; uno negativo indica que el modelo
+    no la supera.
+  </p>
 </section>
+
+<section>
+  <h2>Fuentes de datos</h2>
+  <p>
+    Las fuentes utilizadas o consideradas en el proyecto
+    se documentan a continuación. Su inclusión no significa
+    que todas estén activas en los modelos operativos.
+  </p>
+
+  {% include "partials/fuentes.html" %}
+</section>
+
+<section>
+  <h2>Atribuciones</h2>
+  <ul>
+    <li>
+      <strong>NASA POWER:</strong> información meteorológica
+      de Prediction Of Worldwide Energy Resources.
+      <a href="https://power.larc.nasa.gov/docs/" target="_blank" rel="noopener noreferrer">Documentación oficial</a>.
+    </li>
+    <li>
+      <strong>CHIRPS:</strong> Climate Hazards Group InfraRed
+      Precipitation with Station Data.
+      <a href="https://www.chc.ucsb.edu/data/chirps" target="_blank" rel="noopener noreferrer">Documentación oficial</a>.
+    </li>
+    <li>
+      <strong>MAIAC / MODIS:</strong> productos de profundidad
+      óptica de aerosoles y corrección atmosférica.
+      <a href="https://developers.google.com/earth-engine/datasets" target="_blank" rel="noopener noreferrer">Catálogo de datos</a>.
+    </li>
+    <li>
+      <strong>INEGI:</strong> información geográfica y territorial.
+      <a href="https://www.inegi.org.mx/" target="_blank" rel="noopener noreferrer">Sitio oficial</a>.
+    </li>
+    <li>
+      <strong>CENAPRED:</strong> información relacionada con
+      peligros y riesgos.
+      <a href="https://www.gob.mx/cenapred" target="_blank" rel="noopener noreferrer">Sitio oficial</a>.
+    </li>
+    <li>
+      <strong>OpenAQ:</strong> plataforma de datos de calidad
+      del aire; sus mediciones no forman parte del dataset
+      maestro actual.
+      <a href="https://docs.openaq.org/" target="_blank" rel="noopener noreferrer">Documentación oficial</a>.
+    </li>
+  </ul>
+
+  <p>
+    Cada fuente conserva sus propias condiciones de uso,
+    licencias y requisitos de atribución. La disponibilidad
+    pública no implica necesariamente autorización para
+    redistribuir todos sus productos.
+  </p>
+
+  <p>
+    La utilización de estos recursos no implica afiliación,
+    patrocinio ni respaldo institucional por parte de sus
+    proveedores.
+  </p>
+</section>
+
+<section>
+  <h2>Uso responsable</h2>
+
+  <div class="uso-responsable">
+    <div class="uso-responsable__imagen">
+      <img
+        src="{{ url_for('static', filename='img/persona.svg') }}"
+        alt="Ilustración de una persona"
+      >
+    </div>
+
+    <p>
+      ChequiProyecto es un proyecto académico de análisis y modelado de
+      riesgos ambientales. Sus resultados son estimaciones experimentales
+      basadas en datos históricos y modelos predictivos; no sustituyen
+      los pronósticos oficiales, las alertas de Protección Civil ni las
+      recomendaciones de las autoridades. La información debe interpretarse
+      considerando las limitaciones de cobertura, resolución y precisión
+      descritas en esta documentación.
+    </p>
+  </div>
+</section>
+
 {% endblock %}

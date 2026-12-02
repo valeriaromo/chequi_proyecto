@@ -1,0 +1,474 @@
+
+{% extends "base.html" %}
+
+{% block title %}LSTM. ChequiProyecto{% endblock %}
+
+{% block content %}
+
+<!-- ENCABEZADO -->
+<section class="page-head">
+    <h1>{{ block.title }}</h1>
+    <p class="muted">{{ block.summary }}</p>
+</section>
+
+
+<!-- INTRODUCCIÓN -->
+<section>
+    <h2>¿Qué es LSTM?</h2>
+
+    <p>
+        LSTM (Long Short-Term Memory) es una arquitectura de redes
+        neuronales recurrentes diseñada para procesar datos secuenciales
+        y aprender dependencias temporales. Su estructura permite
+        conservar información relevante durante diferentes pasos
+        de una secuencia, ayudando a modelar patrones que evolucionan
+        a lo largo del tiempo.
+    </p>
+
+    <p>
+        A diferencia de los modelos que procesan cada observación
+        de manera independiente, LSTM utiliza información de pasos
+        anteriores para generar una representación del contexto
+        temporal. Esto resulta especialmente útil en problemas
+        ambientales, donde variables como precipitación y temperatura
+        presentan patrones diarios, estacionales y de persistencia.
+    </p>
+
+    <article class="card">
+        <header>
+            <h3>Componentes principales de una celda LSTM</h3>
+        </header>
+
+        <dl class="kv">
+            <dt>Puerta de olvido</dt>
+            <dd>Controla qué información del estado anterior debe conservarse o descartarse.</dd>
+
+            <dt>Puerta de entrada</dt>
+            <dd>Determina qué información nueva se incorpora al estado de memoria.</dd>
+
+            <dt>Estado de memoria</dt>
+            <dd>Transporta información relevante a través de los pasos de la secuencia.</dd>
+
+            <dt>Puerta de salida</dt>
+            <dd>Controla qué información del estado interno se utiliza para producir la salida.</dd>
+        </dl>
+    </article>
+</section>
+
+
+<!-- FUNCIONAMIENTO -->
+<section>
+    <h2>¿Cómo funciona una red LSTM?</h2>
+
+    <p>
+        Una red LSTM procesa una secuencia de observaciones en orden
+        temporal. En cada paso actualiza su estado interno y decide
+        qué información conservar para representar la evolución
+        de los datos.
+    </p>
+
+    <ol>
+        <li>
+            <strong>Entrada secuencial:</strong>
+            recibe una secuencia de observaciones históricas
+            organizadas temporalmente.
+        </li>
+        <li>
+            <strong>Procesamiento temporal:</strong>
+            analiza cada paso de la secuencia y actualiza
+            su estado interno.
+        </li>
+        <li>
+            <strong>Memoria:</strong>
+            conserva información relevante de pasos anteriores
+            mediante sus mecanismos de compuertas.
+        </li>
+        <li>
+            <strong>Representación:</strong>
+            utiliza la información temporal aprendida para
+            construir una representación de la secuencia.
+        </li>
+        <li>
+            <strong>Predicción:</strong>
+            genera la salida correspondiente a la tarea
+            de aprendizaje definida.
+        </li>
+    </ol>
+
+    <article class="card">
+        <header>
+            <h3>¿Por qué utilizar LSTM en datos ambientales?</h3>
+        </header>
+
+        <p>
+            Las variables meteorológicas presentan dependencias
+            temporales: las condiciones de un día pueden estar
+            relacionadas con las condiciones de los días anteriores.
+            LSTM permite estudiar estas relaciones mediante
+            secuencias de datos históricos.
+        </p>
+    </article>
+</section>
+
+
+<!-- IMPLEMENTACIÓN -->
+<section>
+    <h2>¿Cómo se utiliza LSTM en ChequiProyecto?</h2>
+
+    <p>
+        En ChequiProyecto, LSTM forma parte de la evaluación de
+        modelos de aprendizaje profundo aplicados a la predicción
+        de variables ambientales. Su objetivo es aprovechar la
+        información temporal de las observaciones para estudiar
+        la evolución de las condiciones meteorológicas.
+    </p>
+
+    <div class="cards">
+
+        <article class="card">
+            <header>
+                <h3>Ocurrencia de lluvia</h3>
+                <span class="badge badge-ok">Clasificación</span>
+            </header>
+
+            <p>
+                Predicción de la ocurrencia de precipitación igual
+                o superior a 1 mm durante el día siguiente.
+            </p>
+        </article>
+
+        <article class="card">
+            <header>
+                <h3>Temperatura mínima</h3>
+                <span class="badge badge-ok">Regresión</span>
+            </header>
+
+            <p>
+                Predicción de la temperatura mínima del día siguiente
+                (T2M_MIN).
+            </p>
+        </article>
+
+    </div>
+
+    <p>
+        El pipeline utiliza información meteorológica organizada
+        temporalmente y permite evaluar el comportamiento del modelo
+        en las tareas de predicción definidas para el proyecto.
+        La evaluación debe considerar tanto el rendimiento predictivo
+        como la capacidad de generalización a observaciones futuras.
+    </p>
+
+    <p>El proceso de trabajo se puede resumir en las siguientes etapas:</p>
+
+    <ol>
+        <li><strong>Preparación de datos:</strong> organiza las variables ambientales y sus observaciones en secuencias temporales.</li>
+        <li><strong>Entrenamiento:</strong> ajusta los parámetros de la red neuronal a partir de los datos históricos.</li>
+        <li><strong>Validación:</strong> evalúa el comportamiento del modelo con datos separados del entrenamiento.</li>
+        <li><strong>Evaluación:</strong> analiza las métricas predictivas y el comportamiento de las predicciones.</li>
+        <li><strong>Visualización:</strong> genera gráficas que permiten inspeccionar el aprendizaje y la calibración.</li>
+    </ol>
+</section>
+
+
+<!-- LEARNING CURVES -->
+<section>
+    <h2>Curvas de aprendizaje</h2>
+
+    <p>
+        Las curvas de aprendizaje muestran la evolución de la función
+        de pérdida durante el entrenamiento y la validación del modelo.
+        Permiten observar cómo cambia el error a medida que la red
+        neuronal procesa los datos y actualiza sus parámetros.
+    </p>
+
+    <figure class="chart-card">
+        <figcaption>Evolución de la pérdida durante el entrenamiento</figcaption>
+
+        <p class="muted">
+            Comparación de la pérdida de entrenamiento y validación
+            a lo largo de las épocas.
+        </p>
+
+        <div class="chart-canvas-wrap">
+            <img
+                src="{{ url_for('api.lstm_image', filename='learning_curves.png') }}"
+                alt="Curvas de aprendizaje del modelo LSTM"
+                loading="lazy"
+                style="display:block; width:100%; height:auto; object-fit:contain;"
+            >
+        </div>
+    </figure>
+
+    <article class="card">
+        <header>
+            <h3>¿Cómo interpretar las curvas?</h3>
+        </header>
+
+        <dl class="kv">
+            <dt>Pérdida de entrenamiento</dt>
+            <dd>Muestra el error del modelo sobre los datos utilizados para ajustar sus parámetros.</dd>
+
+            <dt>Pérdida de validación</dt>
+            <dd>Muestra el error sobre los datos separados para evaluar el aprendizaje durante el entrenamiento.</dd>
+
+            <dt>Convergencia</dt>
+            <dd>Se observa cuando la pérdida deja de presentar cambios importantes entre épocas.</dd>
+
+            <dt>Sobreajuste</dt>
+            <dd>Puede identificarse cuando la pérdida de entrenamiento continúa disminuyendo, mientras la de validación comienza a aumentar.</dd>
+        </dl>
+    </article>
+
+    <p class="muted">
+        La interpretación debe considerar la forma de ambas curvas
+        y las condiciones de separación temporal de los datos.
+        Una pérdida baja durante el entrenamiento no garantiza
+        un buen desempeño sobre datos futuros.
+    </p>
+</section>
+
+
+<!-- CALIBRATION -->
+<section>
+    <h2>Calibración de probabilidades</h2>
+
+    <p>
+        La calibración permite evaluar si las probabilidades
+        estimadas por un modelo de clasificación corresponden
+        a las frecuencias observadas de los eventos.
+    </p>
+
+    <p>
+        En el contexto de la ocurrencia de lluvia, un modelo
+        correctamente calibrado debería asignar probabilidades
+        que representen adecuadamente la frecuencia real de
+        precipitación dentro de grupos de predicciones similares.
+    </p>
+
+    <figure class="chart-card">
+        <figcaption>Curva de calibración</figcaption>
+
+        <p class="muted">
+            Comparación entre la probabilidad media predicha
+            y la frecuencia observada de los eventos.
+        </p>
+
+        <div class="chart-canvas-wrap">
+            <img
+                src="{{ url_for('api.lstm_image', filename='calibration.png') }}"
+                alt="Gráfica de calibración del modelo"
+                loading="lazy"
+                style="display:block; width:100%; height:auto; object-fit:contain;"
+            >
+        </div>
+    </figure>
+
+    <article class="card">
+        <header>
+            <h3>¿Cómo interpretar la calibración?</h3>
+        </header>
+
+        <dl class="kv">
+            <dt>Calibración ideal</dt>
+            <dd>Las probabilidades predichas coinciden con las frecuencias observadas.</dd>
+
+            <dt>Sobreestimación</dt>
+            <dd>El modelo asigna probabilidades mayores que la frecuencia real de los eventos.</dd>
+
+            <dt>Subestimación</dt>
+            <dd>El modelo asigna probabilidades menores que la frecuencia real de los eventos.</dd>
+
+            <dt>Desviación</dt>
+            <dd>La distancia respecto a la diagonal ideal representa diferencias entre las probabilidades estimadas y las frecuencias observadas.</dd>
+        </dl>
+    </article>
+
+    <p class="muted">
+        La calibración es diferente de la capacidad de discriminación:
+        un modelo puede ordenar correctamente los casos según su
+        probabilidad de ocurrencia y, aun así, producir probabilidades
+        mal calibradas.
+    </p>
+</section>
+
+
+<!-- EVALUACIÓN -->
+<section>
+    <h2>Evaluación del modelo</h2>
+
+    <p>
+        El análisis de LSTM debe considerar diferentes dimensiones
+        del comportamiento predictivo. Las curvas de aprendizaje
+        y la calibración aportan información complementaria a
+        las métricas de rendimiento.
+    </p>
+
+    <div class="cards">
+
+        <article class="card">
+            <header>
+                <h3>Aprendizaje</h3>
+            </header>
+
+            <p>
+                Las curvas de entrenamiento y validación permiten
+                inspeccionar la convergencia y detectar posibles
+                señales de sobreajuste.
+            </p>
+        </article>
+
+        <article class="card">
+            <header>
+                <h3>Generalización</h3>
+            </header>
+
+            <p>
+                El rendimiento sobre datos separados permite evaluar
+                si el modelo aprende patrones que se mantienen
+                fuera del conjunto de entrenamiento.
+            </p>
+        </article>
+
+        <article class="card">
+            <header>
+                <h3>Calibración</h3>
+            </header>
+
+            <p>
+                La curva de calibración permite estudiar si las
+                probabilidades predichas representan adecuadamente
+                la frecuencia de los eventos observados.
+            </p>
+        </article>
+
+        <article class="card">
+            <header>
+                <h3>Estabilidad</h3>
+            </header>
+
+            <p>
+                La repetición de experimentos con diferentes semillas
+                permite estudiar cuánto varían los resultados
+                debido a la inicialización y al proceso de entrenamiento.
+            </p>
+        </article>
+
+    </div>
+</section>
+
+
+<!-- LIMITACIONES -->
+<section>
+    <h2>Interpretación y limitaciones</h2>
+
+    <div class="cards">
+
+        <article class="card">
+            <header>
+                <h3>Dependencias temporales</h3>
+            </header>
+
+            <p>
+                La capacidad de LSTM para aprender relaciones
+                temporales depende de la calidad, longitud y
+                representatividad de las secuencias utilizadas.
+            </p>
+        </article>
+
+        <article class="card">
+            <header>
+                <h3>Sobreajuste</h3>
+            </header>
+
+            <p>
+                Una red neuronal puede aprender patrones específicos
+                del conjunto de entrenamiento que no se mantienen
+                en observaciones futuras.
+            </p>
+        </article>
+
+        <article class="card">
+            <header>
+                <h3>Calibración</h3>
+            </header>
+
+            <p>
+                La calidad de las probabilidades estimadas debe
+                evaluarse independientemente de la capacidad
+                de clasificación del modelo.
+            </p>
+        </article>
+
+        <article class="card">
+            <header>
+                <h3>Variabilidad experimental</h3>
+            </header>
+
+            <p>
+                Los resultados pueden cambiar entre ejecuciones
+                debido a la inicialización aleatoria y a las
+                condiciones de entrenamiento.
+            </p>
+        </article>
+
+        <article class="card">
+            <header>
+                <h3>Alcance espacial</h3>
+            </header>
+
+            <p>
+                Las predicciones del proyecto corresponden a
+                información ambiental a escala municipal para
+                los 11 municipios considerados.
+            </p>
+        </article>
+
+    </div>
+
+    <p>
+        LSTM es una herramienta para aprender patrones temporales,
+        pero su utilización no garantiza que todas las relaciones
+        aprendidas representen mecanismos físicos o ambientales.
+        Los resultados deben contrastarse con modelos de referencia
+        y evaluaciones temporales adecuadas.
+    </p>
+</section>
+
+
+<!-- CONCLUSIÓN -->
+<section>
+    <h2>Evaluación general</h2>
+
+    <article class="card">
+        <header>
+            <h3>Modelo de aprendizaje profundo</h3>
+            <span class="badge badge-ok">Análisis temporal</span>
+        </header>
+
+        <p>
+            LSTM permite estudiar la utilidad de las dependencias
+            temporales en la predicción de variables ambientales.
+            Su evaluación combina el comportamiento durante
+            el entrenamiento, la generalización y la calidad
+            de las probabilidades estimadas.
+        </p>
+    </article>
+
+    <p>
+        En ChequiProyecto, las curvas de aprendizaje permiten
+        inspeccionar el proceso de optimización de la red,
+        mientras que la curva de calibración aporta información
+        sobre la correspondencia entre las probabilidades
+        predichas y los eventos observados.
+    </p>
+
+    <p>
+        Estas visualizaciones complementan las métricas de
+        evaluación y ayudan a comprender las fortalezas y
+        limitaciones del modelo antes de considerar su utilización
+        en un sistema de monitoreo de riesgos ambientales.
+    </p>
+</section>
+
+{% endblock %}

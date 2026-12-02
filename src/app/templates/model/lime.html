@@ -1,0 +1,593 @@
+
+{% extends "base.html" %}
+
+{% block title %}LIME. ChequiProyecto{% endblock %}
+
+{% block content %}
+
+<!-- ENCABEZADO -->
+<section class="page-head">
+    <h1>{{ block.title }}</h1>
+    <p class="muted">{{ block.summary }}</p>
+</section>
+
+
+<!-- INTRODUCCIÓN -->
+<section>
+    <h2>¿Qué es LIME?</h2>
+
+    <p>
+        LIME (Local Interpretable Model-agnostic Explanations) es un
+        método de interpretabilidad que permite explicar predicciones
+        individuales de modelos de aprendizaje automático. Para ello,
+        aproxima el comportamiento de un modelo complejo alrededor
+        de una observación específica mediante un modelo más sencillo
+        e interpretable.
+    </p>
+
+    <p>
+        A diferencia de los métodos de importancia global, LIME se
+        concentra en explicar una predicción a la vez. Permite investigar
+        por qué el modelo generó un pronóstico determinado y qué variables
+        tuvieron mayor influencia en esa decisión local.
+    </p>
+
+    <article class="card">
+        <header>
+            <h3>¿Cómo interpretar una explicación LIME?</h3>
+        </header>
+
+        <dl class="kv">
+            <dt>Contribución positiva</dt>
+            <dd>Favorece el resultado en la dirección positiva de la variable objetivo o de la clase explicada.</dd>
+
+            <dt>Contribución negativa</dt>
+            <dd>Favorece el resultado en la dirección contraria.</dd>
+
+            <dt>Magnitud del peso</dt>
+            <dd>Representa la intensidad de la contribución dentro del modelo local aproximado.</dd>
+
+            <dt>Explicación local</dt>
+            <dd>Describe el comportamiento del modelo alrededor de una observación, no sobre todo el conjunto de datos.</dd>
+        </dl>
+    </article>
+
+    <p class="muted">
+        Importante: el significado de las contribuciones positivas y
+        negativas depende de la tarea de predicción y de la representación
+        utilizada por LIME. No deben interpretarse como relaciones causales.
+    </p>
+</section>
+
+
+<!-- FUNCIONAMIENTO -->
+<section>
+    <h2>¿Cómo funciona LIME?</h2>
+
+    <p>
+        LIME genera una explicación local mediante una serie de
+        aproximaciones alrededor de la observación seleccionada.
+        El procedimiento general es el siguiente:
+    </p>
+
+    <ol>
+        <li>
+            <strong>Seleccionar una observación:</strong>
+            identifica la predicción individual que se desea explicar.
+        </li>
+        <li>
+            <strong>Generar perturbaciones:</strong>
+            crea observaciones artificiales modificando las características
+            de la muestra original.
+        </li>
+        <li>
+            <strong>Consultar el modelo:</strong>
+            obtiene las predicciones del modelo original para las
+            observaciones generadas.
+        </li>
+        <li>
+            <strong>Asignar proximidad:</strong>
+            otorga mayor peso a las observaciones más cercanas al
+            caso que se está explicando.
+        </li>
+        <li>
+            <strong>Ajustar un modelo local:</strong>
+            construye un modelo interpretable que aproxima el
+            comportamiento del modelo original en esa región.
+        </li>
+        <li>
+            <strong>Obtener contribuciones:</strong>
+            identifica las variables que más influyen en la
+            aproximación local.
+        </li>
+    </ol>
+
+    <article class="card">
+        <header>
+            <h3>Principio fundamental</h3>
+        </header>
+
+        <p>
+            LIME no intenta reproducir todo el modelo original.
+            Su objetivo es aproximar su comportamiento únicamente
+            alrededor de la observación seleccionada.
+        </p>
+    </article>
+</section>
+
+
+<!-- IMPLEMENTACIÓN -->
+<section>
+    <h2>¿Cómo se utiliza LIME en ChequiProyecto?</h2>
+
+    <p>
+        El análisis de interpretabilidad se aplica a los modelos
+        XGBoost seleccionados después de la etapa de validación
+        de aprendizaje profundo. LIME se utiliza para explicar
+        predicciones individuales en dos tareas, con un horizonte
+        de pronóstico de un día:
+    </p>
+
+    <div class="cards">
+
+        <article class="card">
+            <header>
+                <h3>Ocurrencia de lluvia</h3>
+                <span class="badge badge-ok">Clasificación</span>
+            </header>
+
+            <p>
+                Estima la probabilidad de que la precipitación
+                sea igual o superior a 1 mm durante el día siguiente.
+            </p>
+        </article>
+
+        <article class="card">
+            <header>
+                <h3>Temperatura mínima</h3>
+                <span class="badge badge-ok">Regresión</span>
+            </header>
+
+            <p>
+                Estima la temperatura mínima del día siguiente
+                (T2M_MIN).
+            </p>
+        </article>
+
+    </div>
+
+    <p>
+        El experimento de interpretabilidad utiliza 2025 como año
+        de prueba. Los modelos se entrenan con datos de años anteriores,
+        aplicando una separación temporal para evitar que los objetivos
+        de entrenamiento se superpongan con el periodo de evaluación.
+        El experimento utiliza 76 características.
+    </p>
+
+    <p>
+        La etapa de interpretabilidad combina TreeSHAP, LIME y
+        una evaluación de resultados:
+    </p>
+
+    <ol>
+        <li><strong>Entrenamiento:</strong> ajusta los modelos XGBoost utilizando datos históricos.</li>
+        <li><strong>Análisis SHAP:</strong> calcula la importancia global, estabilidad temporal y explicaciones locales.</li>
+        <li><strong>Análisis LIME:</strong> explica de manera independiente las mismas predicciones seleccionadas.</li>
+        <li><strong>Evaluación:</strong> analiza transparencia, consistencia, interpretabilidad, confiabilidad y preparación para su uso por las partes interesadas.</li>
+        <li><strong>Reporte:</strong> consolida los resultados y sus limitaciones.</li>
+    </ol>
+</section>
+
+
+<!-- SELECCIÓN DE CASOS -->
+<section>
+    <h2>Casos analizados</h2>
+
+    <p>
+        LIME se aplica a observaciones representativas y a casos
+        donde el modelo presenta errores o incertidumbre.
+        Esta selección permite investigar diferentes condiciones
+        de comportamiento de los modelos.
+    </p>
+
+    <div class="cards">
+
+        <article class="card">
+            <header>
+                <h3>Casos típicos P25 y P75</h3>
+            </header>
+            <p>
+                Observaciones representativas seleccionadas en los
+                percentiles 25 y 75 de la distribución de predicciones.
+            </p>
+        </article>
+
+        <article class="card">
+            <header>
+                <h3>Falsa alarma</h3>
+            </header>
+            <p>
+                El modelo predice un evento de lluvia que no se
+                observa en los datos reales.
+            </p>
+        </article>
+
+        <article class="card">
+            <header>
+                <h3>Evento no detectado</h3>
+            </header>
+            <p>
+                Se registra precipitación, pero el modelo no logra
+                identificar el evento.
+            </p>
+        </article>
+
+        <article class="card">
+            <header>
+                <h3>Predicción más incierta</h3>
+            </header>
+            <p>
+                Observación seleccionada por presentar mayor
+                incertidumbre en la predicción de ocurrencia de lluvia.
+            </p>
+        </article>
+
+        <article class="card">
+            <header>
+                <h3>Sobreestimación de temperatura</h3>
+            </header>
+            <p>
+                Caso donde la temperatura mínima predicha supera
+                considerablemente el valor observado.
+            </p>
+        </article>
+
+        <article class="card">
+            <header>
+                <h3>Subestimación de temperatura</h3>
+            </header>
+            <p>
+                Caso donde la temperatura mínima predicha es
+                considerablemente inferior al valor observado.
+            </p>
+        </article>
+
+    </div>
+</section>
+
+
+<!-- SELECTOR DE RESULTADOS -->
+<section>
+    <h2>Explorador de explicaciones LIME</h2>
+
+    <p>
+        Selecciona una tarea de predicción y un escenario para
+        consultar la explicación local generada por el pipeline.
+        Cada gráfica muestra los pesos asociados a las variables
+        que intervienen en la aproximación local.
+    </p>
+
+    <div class="cards">
+
+        <article class="card">
+            <header>
+                <h3>Tarea de predicción</h3>
+            </header>
+
+            <select id="lime-target">
+                <option value="rain_occ">Ocurrencia de lluvia</option>
+                <option value="t2m_min">Temperatura mínima (T2M_MIN)</option>
+            </select>
+        </article>
+
+        <article class="card">
+            <header>
+                <h3>Escenario analizado</h3>
+            </header>
+
+            <select id="lime-case">
+                <option value="typical_p25">Caso típico (P25)</option>
+                <option value="typical_p75">Caso típico (P75)</option>
+                <option value="false_alarm">Falsa alarma</option>
+                <option value="missed_event">Evento no detectado</option>
+                <option value="most_uncertain">Predicción más incierta</option>
+            </select>
+
+            <p class="muted" id="lime-case-description">
+                Observación típica ubicada en el percentil 25.
+            </p>
+        </article>
+
+    </div>
+
+    <figure class="chart-card">
+        <figcaption id="lime-image-caption">
+            Explicación LIME — Caso típico P25
+        </figcaption>
+
+        <div class="chart-canvas-wrap">
+            <img
+                id="lime-explanation-image"
+                src="{{ url_for('api.lime_image', filename='rain_occ_typical_p25_lime.png') }}"
+                alt="Explicación local LIME"
+                style="display:block; width:100%; height:auto; object-fit:contain;"
+            >
+        </div>
+    </figure>
+
+    <p class="muted">
+        Las explicaciones corresponden a observaciones individuales
+        seleccionadas durante el experimento. No representan una
+        importancia global de las características.
+    </p>
+</section>
+
+
+<!-- COMPARACIÓN SHAP LIME -->
+<section>
+    <h2>SHAP y LIME: comparación de explicaciones</h2>
+
+    <p>
+        SHAP y LIME utilizan enfoques diferentes para interpretar
+        predicciones. SHAP distribuye la contribución de las variables
+        mediante valores Shapley, mientras que LIME aproxima localmente
+        el comportamiento del modelo mediante un modelo interpretable.
+    </p>
+
+    <p>
+        La comparación entre ambos métodos permite evaluar si las
+        variables identificadas como relevantes coinciden en las
+        explicaciones individuales.
+    </p>
+
+    <div class="table-wrap">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Evaluación</th>
+                    <th>Ocurrencia de lluvia</th>
+                    <th>Temperatura mínima</th>
+                </tr>
+            </thead>
+
+            <tbody>
+                <tr>
+                    <td>Solapamiento Top-5 SHAP–LIME</td>
+                    <td>64–80%</td>
+                    <td>64–80%</td>
+                </tr>
+
+                <tr>
+                    <td>Concordancia de signo</td>
+                    <td>100%</td>
+                    <td>100%</td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+
+    <p class="muted">
+        El rango de solapamiento resume los casos seleccionados.
+        No representa una medida global de concordancia para todas
+        las observaciones.
+    </p>
+</section>
+
+
+<!-- LIMITACIONES -->
+<section>
+    <h2>Interpretación y limitaciones</h2>
+
+    <div class="cards">
+
+        <article class="card">
+            <header>
+                <h3>Dependencia del entorno local</h3>
+            </header>
+            <p>
+                La explicación representa el comportamiento del modelo
+                alrededor de una observación específica. No garantiza
+                que las mismas contribuciones se mantengan en otros casos.
+            </p>
+        </article>
+
+        <article class="card">
+            <header>
+                <h3>Correlación entre variables</h3>
+            </header>
+            <p>
+                Las características ambientales relacionadas pueden
+                producir explicaciones difíciles de separar e interpretar
+                individualmente.
+            </p>
+        </article>
+
+        <article class="card">
+            <header>
+                <h3>Aproximación local</h3>
+            </header>
+            <p>
+                La fidelidad de LIME depende de qué tan bien el modelo
+                interpretable aproxima al modelo original en la región
+                seleccionada.
+            </p>
+        </article>
+
+        <article class="card">
+            <header>
+                <h3>Estabilidad</h3>
+            </header>
+            <p>
+                Las perturbaciones utilizadas para generar explicaciones
+                pueden afectar los pesos obtenidos. Por ello, los resultados
+                dependen de la configuración del procedimiento.
+            </p>
+        </article>
+
+        <article class="card">
+            <header>
+                <h3>Alcance espacial</h3>
+            </header>
+            <p>
+                Las explicaciones corresponden a predicciones diarias
+                a escala municipal para 11 municipios, no a condiciones
+                específicas de cada colonia o localidad.
+            </p>
+        </article>
+
+    </div>
+
+    <p>
+        LIME ayuda a comprender las decisiones del modelo, pero no
+        identifica relaciones causales entre las variables ambientales
+        y los eventos predichos.
+    </p>
+</section>
+
+
+<!-- CONCLUSIÓN -->
+<section>
+    <h2>Evaluación general</h2>
+
+    <article class="card">
+        <header>
+            <h3>Interpretabilidad local</h3>
+            <span class="badge badge-ok">Método complementario</span>
+        </header>
+
+        <p>
+            LIME proporciona explicaciones locales que permiten
+            investigar las variables asociadas a predicciones
+            representativas y casos de error de los modelos XGBoost.
+        </p>
+    </article>
+
+    <p>
+        En ChequiProyecto, LIME complementa el análisis global y local
+        de SHAP. Su aplicación a casos típicos, falsas alarmas,
+        eventos no detectados y errores de temperatura permite
+        estudiar el comportamiento de los modelos bajo diferentes
+        condiciones.
+    </p>
+
+    <p>
+        La combinación de ambos métodos ofrece una perspectiva más
+        completa de la interpretabilidad, aunque sus resultados
+        deben analizarse considerando las limitaciones de las
+        aproximaciones locales y la ausencia de inferencia causal.
+    </p>
+</section>
+
+{% endblock %}
+
+
+{% block scripts %}
+
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+
+    const targetSelect = document.getElementById("lime-target");
+    const caseSelect = document.getElementById("lime-case");
+    const explanationImage = document.getElementById("lime-explanation-image");
+    const caption = document.getElementById("lime-image-caption");
+    const description = document.getElementById("lime-case-description");
+
+    const imageBase = "/api/lime-images/";
+
+    const cases = {
+        typical_p25: {
+            label: "Caso típico P25",
+            description: "Observación típica ubicada en el percentil 25."
+        },
+        typical_p75: {
+            label: "Caso típico P75",
+            description: "Observación típica ubicada en el percentil 75."
+        },
+        false_alarm: {
+            label: "Falsa alarma",
+            description: "El modelo predice lluvia, pero el evento no se observa."
+        },
+        missed_event: {
+            label: "Evento no detectado",
+            description: "Se observa precipitación, pero el modelo no identifica el evento."
+        },
+        most_uncertain: {
+            label: "Predicción más incierta",
+            description: "Caso seleccionado por presentar mayor incertidumbre en la predicción."
+        },
+        largest_overestimate: {
+            label: "Mayor sobreestimación",
+            description: "Caso con la mayor diferencia positiva entre predicción y observación."
+        },
+        largest_underestimate: {
+            label: "Mayor subestimación",
+            description: "Caso con la mayor diferencia negativa entre predicción y observación."
+        }
+    };
+
+    const imageFiles = {
+        rain_occ: {
+            typical_p25: "rain_occ_typical_p25_lime.png",
+            typical_p75: "rain_occ_typical_p75_lime.png",
+            false_alarm: "rain_occ_false_alarm_lime.png",
+            missed_event: "rain_occ_missed_event_lime.png",
+            most_uncertain: "rain_occ_most_uncertain_lime.png"
+        },
+        t2m_min: {
+            typical_p25: "t2m_min_typical_p25_lime.png",
+            typical_p75: "t2m_min_typical_p75_lime.png",
+            largest_overestimate: "t2m_min_largest_overestimate_lime.png",
+            largest_underestimate: "t2m_min_largest_underestimate_lime.png"
+        }
+    };
+
+    function updateCases() {
+        const target = targetSelect.value;
+        const availableCases = imageFiles[target];
+
+        Array.from(caseSelect.options).forEach(option => {
+            option.hidden = !Object.prototype.hasOwnProperty.call(
+                availableCases,
+                option.value
+            );
+        });
+
+        if (!availableCases[caseSelect.value]) {
+            caseSelect.value = "typical_p25";
+        }
+
+        updateImage();
+    }
+
+    function updateImage() {
+        const target = targetSelect.value;
+        const selectedCase = caseSelect.value;
+
+        const filename = imageFiles[target][selectedCase];
+        const caseInfo = cases[selectedCase];
+
+        if (!filename || !caseInfo) {
+            return;
+        }
+
+        const targetLabel = target === "rain_occ"
+            ? "Ocurrencia de lluvia"
+            : "Temperatura mínima (T2M_MIN)";
+
+        explanationImage.src = imageBase + filename;
+        explanationImage.alt = "Explicación LIME: " + caseInfo.label;
+
+        caption.textContent = "Explicación LIME — " +
+            targetLabel + " — " + caseInfo.label;
+
+        description.textContent = caseInfo.description;
+    }
+
+    targetSelect.addEventListener("change", updateCases);
+    caseSelect.addEventListener("change", updateImage);
+
+    updateCases();
+});
+</script>
+
+{% endblock %}
