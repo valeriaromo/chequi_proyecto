@@ -1,31 +1,116 @@
 {# src/templates/alerts.html #}
 {% extends "base.html" %}
-{% from "partials/tabla.html" import tabla %}
-{% block title %}Alerts — Chequi{% endblock %}
+{% block title %}Confiabilidad. ChequiProyecto{% endblock %}
 {% block styles %}
   <link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/chequi-ui.css') }}">
 {% endblock %}
 
 {% block content %}
+{% macro fecha_larga(s) -%}
+  {%- set meses = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'] -%}
+  {{ s[8:10]|int }} de {{ meses[s[5:7]|int - 1] }} de {{ s[0:4] }}
+{%- endmacro %}
+
+{% macro barra(v, titulo) -%}
+  <div class="cq-barra-box">
+    <div class="cq-etq"><span>{{ titulo }}</span><strong>{% if v is none %}—{% else %}{{ '%+.2f'|format(v) }}{% endif %}</strong></div>
+    {% if v is not none %}
+      {% set w = ([ (v|abs) / 0.4, 1 ]|min) * 50 %}
+      <div class="cq-barra"><i class="{{ 'pos' if v >= 0 else 'neg' }}" style="left: {{ 50 if v >= 0 else 50 - w }}%; width: {{ w }}%;"></i></div>
+    {% else %}
+      <div class="cq-barra"></div>
+    {% endif %}
+    <div class="cq-escala"><span>Peor que el historial</span><span>Mejor</span></div>
+  </div>
+{%- endmacro %}
+
+{% set ESTADOS = {
+  'OK':       {'titulo': 'Confiable',          'icono': 'icon-ok.svg',       'cls': 'verde',
+               'texto': 'En los últimos 90 días el pronóstico de lluvia fue mejor que usar solo el historial.'},
+  'ALERTA':   {'titulo': 'Revisar',            'icono': 'icon-alerta.svg',   'cls': 'ambar',
+               'texto': 'En los últimos 90 días el pronóstico dejó de superar al historial. Úsalo con cautela.'},
+  'RETIRAR':  {'titulo': 'No usar',            'icono': 'icon-retirar.svg',  'cls': 'rojo',
+               'texto': 'Lleva dos periodos de 90 días sin superar al historial. No se recomienda usarlo en este municipio.'},
+  'SIN_DATOS':{'titulo': 'Sin datos suficientes','icono': 'icon-sin-datos.svg','cls': 'gris',
+               'texto': 'Llovió muy pocos días en el periodo, así que no hay base para evaluar el pronóstico.'}
+} %}
+{% set items = payload['items'] %}
+{% set total = items|length %}
+{% set n_ok = items|selectattr('status', 'equalto', 'OK')|list|length %}
+{% set n_malos = items|selectattr('status', 'in', ['ALERTA', 'RETIRAR'])|list|length %}
+
 <section class="page-head">
-  <h1>Monitoring alerts</h1>
-  <p class="muted">90-day monitoring rule. Generated at {{ payload.generated_at }} — placeholder data.</p>
+  <h1>Confiabilidad del pronóstico de lluvia</h1>
+
+  <form method="get" class="cq-datebar">
+    <img class="cq-fechaico" src="{{ url_for('static', filename='img/icon-calendario.svg') }}" alt="">
+    <input type="date" name="date" value="{{ payload.base_date }}"
+           {% if payload.min_date %}min="{{ payload.min_date }}"{% endif %}
+           {% if payload.max_date %}max="{{ payload.max_date }}"{% endif %}
+           onchange="this.form.submit()" aria-label="Fecha de evaluación">
+    <a class="cq-btn" href="{{ url_for('dashboard.index', date=payload.base_date) }}">← Volver al pronóstico</a>
+  </form>
+
+  <p class="muted">
+    Evaluación al {{ fecha_larga(payload.base_date) }}, revisando los 90 días anteriores.
+    Actualizado {{ payload.generated_at }}.
+  </p>
 </section>
 
-<section>
-  {% set rows = [] %}
-  {% for item in payload['items'] %}
-    {% set _ = rows.append([item.municipio, item.variable, '%.2f'|format(item.skill_90d), '%.2f'|format(item.skill_90d_previous), item.status, item.reason]) %}
-  {% endfor %}
-  {{ tabla(headers=["Municipality","Variable","Skill 90d","Skill 90d (prev)","Status","Reason"], rows=rows, caption="Current monitoring status") }}
+{% if payload.error %}<div class="cq-error">{{ payload.error }}</div>{% endif %}
+{% if payload.in_sample %}
+  <div class="cq-aviso">
+    <strong>Atención:</strong> esta fecha pertenece al periodo con el que se entrenó el modelo,
+    así que la confiabilidad se verá mejor de lo que sería en la práctica.
+  </div>
+{% endif %}
+
+<section class="cq-resumen">
+  <h2>{{ n_ok }} de {{ total }} municipios con pronóstico confiable</h2>
+  <p>
+    {% if n_malos == 0 %}Ningún municipio requiere revisión por ahora.
+    {% elif n_malos == 1 %}1 municipio requiere revisión.
+    {% else %}{{ n_malos }} municipios requieren revisión.{% endif %}
+  </p>
 </section>
 
-<section>
-  <h2>Missing data (% NaN)</h2>
-  <ul class="nan-list">
-    {% for k, v in payload.nan_pct.items() %}
-      <li><strong>{{ k }}</strong>: {{ '%.2f'|format(v * 100) }}%</li>
+<details class="cq-ayuda">
+  <summary>¿Cómo se calcula esto?</summary>
+  <p>
+    <img src="{{ url_for('static', filename='img/skill-bss.svg') }}" alt="" style="height:36px;vertical-align:middle;margin-right:.5rem;">
+    Cada municipio se compara con una referencia sencilla: la frecuencia con la que suele llover en esas fechas.
+    La barra muestra cuánto mejora el modelo respecto a esa referencia. A la derecha del centro, el modelo aporta;
+    a la izquierda, es peor que mirar el historial.
+  </p>
+  <p>
+    Si el modelo no supera al historial en los últimos 90 días, el municipio pasa a <strong>Revisar</strong>;
+    si además no lo superaba 90 días antes, pasa a <strong>No usar</strong>.
+  </p>
+</details>
+
+{% for clave in ['RETIRAR', 'ALERTA', 'SIN_DATOS', 'OK'] %}
+  {% set grupo = items|selectattr('status', 'equalto', clave)|list %}
+  {% if grupo %}
+  {% set e = ESTADOS[clave] %}
+  <section class="cq-grupo">
+    <h2>{{ e.titulo }} ({{ grupo|length }})</h2>
+    {% for item in grupo %}
+    <article class="cq-fila {{ e.cls }}">
+      <div class="cq-estado">
+        <img src="{{ url_for('static', filename='img/' ~ e.icono) }}" alt="">
+        <div>
+          <h3>{{ item.municipio }} <span class="cq-tag {{ e.cls }}">{{ e.titulo }}</span></h3>
+          <p>{{ e.texto }}</p>
+        </div>
+      </div>
+      <div class="cq-barras">
+        {{ barra(item.skill_90d, 'Últimos 90 días') }}
+        {{ barra(item.skill_90d_previous, '90 días antes') }}
+      </div>
+    </article>
     {% endfor %}
-  </ul>
-</section>
+  </section>
+  {% endif %}
+{% endfor %}
 {% endblock %}

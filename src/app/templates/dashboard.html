@@ -1,109 +1,47 @@
 {% extends "base.html" %}
-{% from "partials/tabla.html" import tabla %}
-{% block title %}Dashboard. ChequiProyecto{% endblock %}
+{% block title %}Pronóstico. ChequiProyecto{% endblock %}
 
 {% block styles %}
   <link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/chequi-ui.css') }}">
 
   <style>
-    /* --- ESTILOS DEL BANNER --- */
     .welcome-banner {
-      display: flex;
-      flex-direction: row;
-      align-items: center;
-      justify-content: flex-start;
-      background-color: #f4f1ea;
-      border: 3px solid #1e6a35;
-      border-radius: 24px;
-      padding: 2rem 3rem;
-      margin: 2rem 0;
-      gap: 2.5rem;
+      display: flex; flex-direction: row; align-items: center; justify-content: flex-start;
+      background-color: #f4f1ea; border: 3px solid #1e6a35; border-radius: 24px;
+      padding: 2rem 3rem; margin: 2rem 0; gap: 2.5rem;
     }
-    .welcome-banner-image {
-      flex: 0 0 270px;
-      display: flex;
-      justify-content: center;
-      align-items: center;
-    }
-    .welcome-banner-image img {
-      display: block;
-      width: 100%;
-      max-width: 200px;
-      height: auto;
-      object-fit: contain;
-    }
+    .welcome-banner-image { flex: 0 0 270px; display: flex; justify-content: center; align-items: center; }
+    .welcome-banner-image img { display: block; width: 100%; max-width: 200px; height: auto; object-fit: contain; }
     .welcome-banner-content { flex: 1; min-width: 0; text-align: left; }
     .welcome-banner-content h2 {
-      font-size: 2.5rem;
-      font-weight: 700;
-      margin-top: 0;
-      margin-bottom: 1rem;
-      color: #2c2c2c;
-      line-height: 1.1;
-      font-family: Georgia, serif;
-      text-align: left;
+      font-size: 2.5rem; font-weight: 700; margin-top: 0; margin-bottom: 1rem; color: #2c2c2c;
+      line-height: 1.1; font-family: Georgia, serif; text-align: left;
     }
-    .welcome-banner-content p {
-      font-size: 1rem;
-      color: #555;
-      margin-bottom: 0;
-      line-height: 1.5;
-      text-align: left;
-    }
-
-    /* --- TARJETAS --- */
-    .cards {
-      display: grid !important;
-      grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)) !important;
-      gap: 1.5rem;
-      width: 100%;
-      margin-bottom: 2rem;
-    }
-    .card { width: 100%; box-sizing: border-box; }
-
-    /* --- SELECTOR DE FECHA --- */
-    .date-nav {
-      display: flex;
-      align-items: center;
-      gap: 0.75rem;
-      margin: 0.5rem 0 1rem;
-    }
-    .date-nav a {
-      text-decoration: none;
-      font-size: 1.25rem;
-      padding: 0.25rem 0.75rem;
-      border: 2px solid #1e6a35;
-      border-radius: 8px;
-      color: #1e6a35;
-    }
-    .date-nav a.disabled { opacity: 0.3; pointer-events: none; }
-    .date-nav input[type="date"] {
-      padding: 0.35rem 0.5rem;
-      border: 2px solid #1e6a35;
-      border-radius: 8px;
-      font-size: 1rem;
-    }
-    .badge-train { background: #f0c36d; color: #4a3500; }
-    .badge-ok { background: #cfe8d5; color: #1e6a35; }
-    .sim-error { color: #a12626; font-weight: 600; }
-
-    /* --- RESPONSIVE --- */
+    .welcome-banner-content p { font-size: 1rem; color: #555; margin-bottom: 0; line-height: 1.5; text-align: left; }
     @media (max-width: 768px) {
-      .welcome-banner {
-        flex-direction: column;
-        padding: 2rem;
-        gap: 1.5rem;
-        align-items: center;
-      }
+      .welcome-banner { flex-direction: column; padding: 2rem; gap: 1.5rem; align-items: center; }
       .welcome-banner-image { flex: 0 0 auto; width: 150px; }
       .welcome-banner-content { width: 100%; text-align: left; }
       .welcome-banner-content h2 { font-size: 2rem; }
-      .cards { grid-template-columns: 1fr !important; }
     }
   </style>
 {% endblock %}
 
 {% block content %}
+{% macro fecha_larga(s) -%}
+  {%- set meses = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'] -%}
+  {{ s[8:10]|int }} de {{ meses[s[5:7]|int - 1] }} de {{ s[0:4] }}
+{%- endmacro %}
+{% macro etiqueta_lluvia(p) -%}
+  {%- if p < 0.10 %}Muy baja{% elif p < 0.30 %}Baja{% elif p < 0.60 %}Moderada{% else %}Alta{% endif -%}
+{%- endmacro %}
+
+{% set VEREDICTO = {
+  'acerto':  {'titulo': 'Acertó',          'cls': 'verde'},
+  'parcial': {'titulo': 'Acertó en parte', 'cls': 'ambar'},
+  'fallo':   {'titulo': 'No acertó',       'cls': 'rojo'}
+} %}
 
 <section class="welcome-banner">
   <div class="welcome-banner-image">
@@ -119,79 +57,187 @@
 </section>
 
 <section class="page-head">
-  <h1>Simulated snapshot</h1>
+  <h1>Pronóstico para mañana</h1>
 
-  <form method="get" class="date-nav">
+  <form method="get" class="cq-datebar">
+    <img class="cq-fechaico" src="{{ url_for('static', filename='img/icon-calendario.svg') }}" alt="">
     {% if snapshot.prev_date %}
-      <a href="?date={{ snapshot.prev_date }}" title="Previous day">◀</a>
+      <a class="cq-btn" href="?date={{ snapshot.prev_date }}" title="Día anterior">◀ Día anterior</a>
     {% else %}
-      <a class="disabled">◀</a>
+      <a class="cq-btn off">◀ Día anterior</a>
     {% endif %}
 
     <input type="date" name="date" value="{{ snapshot.base_date }}"
            min="{{ snapshot.min_date }}" max="{{ snapshot.max_date }}"
-           onchange="this.form.submit()">
+           onchange="this.form.submit()" aria-label="Día de hoy (simulado)">
 
     {% if snapshot.next_date %}
-      <a href="?date={{ snapshot.next_date }}" title="Next day">▶</a>
+      <a class="cq-btn" href="?date={{ snapshot.next_date }}" title="Día siguiente">Día siguiente ▶</a>
     {% else %}
-      <a class="disabled">▶</a>
+      <a class="cq-btn off">Día siguiente ▶</a>
     {% endif %}
   </form>
 
   <p class="muted">
-    Simulated today: {{ snapshot.base_date }} → forecast for {{ snapshot.target_date }}.
-    Available range: {{ snapshot.min_date }} to {{ snapshot.max_date }}.
-    {% if snapshot.in_sample %}
-      <strong>This date falls in the training period (in-sample): results are optimistic.</strong>
-    {% endif %}
-    {% if snapshot.error %}<span class="sim-error">{{ snapshot.error }}</span>{% endif %}
+    Simulando que hoy es el <strong>{{ fecha_larga(snapshot.base_date) }}</strong>.
+    El pronóstico es para el <strong>{{ fecha_larga(snapshot.target_date) }}</strong>.
+    Puedes elegir fechas del {{ fecha_larga(snapshot.min_date) }} al {{ fecha_larga(snapshot.max_date) }}.
   </p>
 </section>
 
-<section class="cards">
-  {% for m, p in snapshot.by_municipality.items() %}
-  <article class="card">
-    <header>
-      <h3>{{ p.municipio }}</h3>
-      <span class="badge badge-{{ p.status|lower }}">{{ p.status }}</span>
-    </header>
+{% if snapshot.error %}<div class="cq-error">{{ snapshot.error }}</div>{% endif %}
+{% if snapshot.in_sample %}
+  <div class="cq-aviso">
+    <strong>Atención:</strong> esta fecha pertenece al periodo con el que se entrenó el modelo.
+    Los resultados se verán mejor de lo que serían en un día realmente nuevo.
+  </div>
+{% endif %}
 
-    <dl class="kv">
-      <dt>Forecast date</dt><dd>{{ p.date }}</dd>
-      <dt>Min temp (pred.)</dt><dd>{{ p.t2m_min_pred if p.t2m_min_pred is not none else '—' }} °C</dd>
-      <dt>Min temp (baseline)</dt><dd>{{ p.t2m_min_baseline if p.t2m_min_baseline is not none else '—' }} °C</dd>
-      <dt>Min temp (observed)</dt><dd>{{ p.t2m_min_obs if p.t2m_min_obs is not none else '—' }} °C</dd>
-      <dt>P(rain)</dt><dd>{{ '%.2f'|format(p.p_rain) }}</dd>
-      <dt>Rain (observed)</dt><dd>{{ ('Yes' if p.rain_obs else 'No') if p.rain_obs is not none else '—' }}</dd>
-      <dt>Skill T2M_MIN (walk-forward)</dt><dd>{{ '%.2f'|format(p.skill_t2m_min) }}</dd>
-      <dt>Skill rain (walk-forward)</dt><dd>{{ '%.2f'|format(p.skill_rain) }}</dd>
-    </dl>
+{% set munis = snapshot.by_municipality.values()|list %}
+{% set max_p = munis|map(attribute='p_rain')|max %}
+{% set t_min = munis|map(attribute='t2m_min_pred')|min %}
+{% set t_max = munis|map(attribute='t2m_min_pred')|max %}
+{% set n_lluvia = munis|selectattr('p_rain', 'ge', 0.3)|list|length %}
+
+<section class="cq-resumen">
+  <h2>
+    {% if max_p < 0.30 %}
+      Lluvia poco probable en todo el estado
+    {% elif n_lluvia == 1 %}
+      Posible lluvia en 1 municipio
+    {% else %}
+      Posible lluvia en {{ n_lluvia }} de {{ munis|length }} municipios
+    {% endif %}
+  </h2>
+  <p>
+    La probabilidad más alta es de {{ (max_p * 100)|round|int }} %.
+    Las temperaturas mínimas esperadas van de {{ '%.1f'|format(t_min) }} °C a {{ '%.1f'|format(t_max) }} °C.
+  </p>
+</section>
+
+<details class="cq-ayuda">
+  <summary>¿Cómo leer este pronóstico?</summary>
+  <ul>
+    <li><strong>Probabilidad de lluvia:</strong> qué tan probable es que mañana caiga 1 mm de lluvia o más en el municipio.</li>
+    <li><strong>Temperatura mínima:</strong> la más baja que se espera durante la noche o madrugada, comparada con lo normal para esta época del año.</li>
+    <li>
+      <strong>Ícono <img src="{{ url_for('static', filename='img/icon-info.svg') }}" alt="info" style="height:1.1em;vertical-align:middle;"> en cada tarjeta:</strong>
+      te dice si el pronóstico que se hizo ayer para hoy acertó. El punto de color indica el resultado:
+      verde si acertó, ámbar si acertó en parte y rojo si no acertó.
+    </li>
+  </ul>
+  <p>
+    El pronóstico cubre solo lluvia y temperatura mínima para el día siguiente. Los datos
+    vienen de satélites con una resolución de decenas de kilómetros, por eso varios municipios
+    cercanos tienen valores muy parecidos.
+  </p>
+</details>
+
+<section class="cq-grid">
+  {% for p in munis|sort(attribute='p_rain', reverse=true) %}
+  {% set pct = (p.p_rain * 100)|round|int %}
+  {% set dif = (p.t2m_min_pred - p.t2m_min_baseline) if (p.t2m_min_pred is not none and p.t2m_min_baseline is not none) else none %}
+  {% set a = p.ayer %}
+  {% set v = VEREDICTO.get(a.veredicto) if (a and a.veredicto) else none %}
+  <article class="cq-card">
+    <div class="cq-cardhead">
+      <h3>{{ p.municipio }}</h3>
+      <button type="button" class="cq-infobtn {{ v.cls if v else '' }}"
+              aria-expanded="false" aria-controls="ayer-{{ loop.index }}"
+              title="¿Acertó el pronóstico de ayer?">
+        <img src="{{ url_for('static', filename='img/icon-info.svg') }}" alt="Ver si el pronóstico de ayer acertó">
+      </button>
+    </div>
+
+    <div class="cq-ayer" id="ayer-{{ loop.index }}" hidden>
+      <h4>
+        Pronóstico de ayer para hoy
+        {% if v %}<span class="cq-tag {{ v.cls }}">{{ v.titulo }}</span>{% endif %}
+      </h4>
+      {% if a %}
+        {% if a.lluvia_ok is not none %}
+        <div class="cq-ayer-linea">
+          <img src="{{ url_for('static', filename='img/' ~ ('icon-ok.svg' if a.lluvia_ok else 'icon-retirar.svg')) }}" alt="">
+          <div>
+            <strong>Lluvia:</strong>
+            se esperaba {{ 'lluvia' if a.esperaba_lluvia else 'que no lloviera' }}
+            ({{ (a.p_rain * 100)|round|int }} % de probabilidad)
+            y {{ 'sí llovió' if a.llovio else 'no llovió' }}.
+          </div>
+        </div>
+        {% endif %}
+        {% if a.temp_ok is not none %}
+        <div class="cq-ayer-linea">
+          <img src="{{ url_for('static', filename='img/' ~ ('icon-ok.svg' if a.temp_ok else 'icon-retirar.svg')) }}" alt="">
+          <div>
+            <strong>Temperatura mínima:</strong>
+            se pronosticó {{ '%.1f'|format(a.t2m_min_pred) }} °C y fue {{ '%.1f'|format(a.t2m_min_obs) }} °C
+            ({{ '%.1f'|format(a.t2m_err) }} °C de diferencia).
+          </div>
+        </div>
+        {% endif %}
+        {% if not v %}<p>No hay datos observados de hoy para comparar.</p>{% endif %}
+        <small>
+          Se cuenta como acierto de lluvia si la probabilidad era de {{ (snapshot.umbral_lluvia * 100)|round|int }} % o más y llovió
+          (o menos y no llovió), y de temperatura si la diferencia fue de {{ snapshot.tol_temp }} °C o menos.
+        </small>
+      {% else %}
+        <p>No hay un pronóstico de ayer disponible para esta fecha.</p>
+      {% endif %}
+    </div>
+
+    <div class="cq-metric">
+      <img src="{{ url_for('static', filename='img/icon-gota.svg') }}" alt="">
+      <div>
+        <div class="cq-valor">{{ pct }} %
+          <span class="cq-tag {{ 'azul' if p.p_rain >= 0.30 else 'gris' }}">{{ etiqueta_lluvia(p.p_rain) }}</span>
+        </div>
+        <div class="cq-etq">Probabilidad de lluvia</div>
+      </div>
+    </div>
+
+    <div class="cq-metric">
+      <img src="{{ url_for('static', filename='img/icon-termometro.svg') }}" alt="">
+      <div>
+        <div class="cq-valor">
+          {% if p.t2m_min_pred is not none %}{{ '%.1f'|format(p.t2m_min_pred) }} °C{% else %}—{% endif %}
+          {% if p.t2m_min_pred is not none and p.t2m_min_pred <= 0 %}<span class="cq-tag azul">Posible helada</span>{% endif %}
+        </div>
+        <div class="cq-etq">Temperatura mínima esperada</div>
+        {% if dif is not none %}
+          <div class="cq-nota">
+            {% if dif >= 0.5 %}{{ '%.1f'|format(dif) }} °C más cálida de lo normal
+            {% elif dif <= -0.5 %}{{ '%.1f'|format(-dif) }} °C más fría de lo normal
+            {% else %}Similar a lo normal para esta época{% endif %}
+          </div>
+        {% endif %}
+      </div>
+    </div>
   </article>
   {% endfor %}
 </section>
 
-<section>
-  <h2>Predictions overview</h2>
-
-  {% set rows = [] %}
-  {% for m, p in snapshot.by_municipality.items() %}
-    {% set _ = rows.append([
-      p.municipio,
-      p.date,
-      p.t2m_min_pred,
-      p.t2m_min_obs if p.t2m_min_obs is not none else '—',
-      '%.2f'|format(p.p_rain),
-      ('Yes' if p.rain_obs else 'No') if p.rain_obs is not none else '—',
-      p.status
-    ]) %}
-  {% endfor %}
-
-  {{ tabla(
-    headers=["Municipality", "Forecast date", "T2M_MIN pred.", "T2M_MIN obs.", "P(rain)", "Rain obs.", "Status"],
-    rows=rows,
-    caption="Simulated snapshot for " ~ snapshot.base_date
-  ) }}
+{% set ref = munis[0] %}
+<section class="cq-resumen">
+  <h2>¿Qué tanto confiar en este pronóstico?</h2>
+  <p>
+    En pruebas con fechas pasadas, el modelo mejoró {{ (ref.skill_rain * 100)|round|int }} % la estimación de lluvia
+    y {{ (ref.skill_t2m_min * 100)|round|int }} % la de la temperatura mínima, frente a usar solo el historial de cada fecha.
+    No es una garantía para un día en particular.
+    <a href="{{ url_for('alerts.index', date=snapshot.base_date) }}">Ver el estado de confiabilidad por municipio →</a>
+  </p>
 </section>
+{% endblock %}
 
+{% block scripts %}
+<script>
+  document.querySelectorAll('.cq-infobtn').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var panel = document.getElementById(btn.getAttribute('aria-controls'));
+      var abrir = panel.hasAttribute('hidden');
+      if (abrir) { panel.removeAttribute('hidden'); } else { panel.setAttribute('hidden', ''); }
+      btn.setAttribute('aria-expanded', abrir ? 'true' : 'false');
+    });
+  });
+</script>
 {% endblock %}

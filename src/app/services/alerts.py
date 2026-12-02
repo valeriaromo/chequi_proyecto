@@ -119,4 +119,6 @@ def current_alerts(fecha: str | None = None) -> dict[str, Any]:
         "error": None,
         "items": items,
         "nan_pct": _nan_pct(base),
+        "min_date": str(lo.date()),
+        "max_date": str(hi.date()),
     }
